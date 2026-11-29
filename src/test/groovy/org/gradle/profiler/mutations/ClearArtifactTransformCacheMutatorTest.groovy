@@ -25,4 +25,27 @@ class ClearArtifactTransformCacheMutatorTest extends AbstractMutatorTest {
         ignored1.directory
         ignored2.directory
     }
+
+    def "removes per-version transforms directories"() {
+        def userHome = tmpDir.newFolder()
+        def cachesDir = new File(userHome, "caches")
+        def versionedTransforms1 = new File(cachesDir, "8.13/transforms/files-2/thing")
+        versionedTransforms1.mkdirs()
+        def versionedTransforms2 = new File(cachesDir, "9.0/transforms")
+        versionedTransforms2.mkdirs()
+        def keptVersionDirEntry = new File(cachesDir, "8.13/modules-2")
+        keptVersionDirEntry.mkdirs()
+        def keptNonVersionDir = new File(cachesDir, "transforms/files-1/thing")
+        keptNonVersionDir.mkdirs()
+
+        when:
+        def mutator = new ClearArtifactTransformCacheMutator(userHome, AbstractScheduledMutator.Schedule.BUILD)
+        mutator.beforeBuild(buildContext)
+
+        then:
+        !new File(cachesDir, "8.13/transforms").exists()
+        !new File(cachesDir, "9.0/transforms").exists()
+        keptVersionDirEntry.directory
+        keptNonVersionDir.directory
+    }
 }
