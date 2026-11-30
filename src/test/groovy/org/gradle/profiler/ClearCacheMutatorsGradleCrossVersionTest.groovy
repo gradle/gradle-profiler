@@ -10,6 +10,8 @@ class ClearCacheMutatorsGradleCrossVersionTest extends AbstractGradleCrossVersio
         warmups = 1
         iterations = 1
         buildFile << """
+            import org.gradle.api.artifacts.transform.TransformParameters
+
             plugins {
                 id 'java-library'
             }
@@ -154,7 +156,7 @@ class ClearCacheMutatorsGradleCrossVersionTest extends AbstractGradleCrossVersio
                 if (cachesDir.isDirectory()) {
                     cachesDir.eachFileRecurse { entry ->
                         def relativePath = cachesDir.toPath().relativize(entry.toPath())
-                        if (entry.isFile() && relativePath.size() > 1
+                        if (entry.isFile() && relativePath.nameCount > 1
                             && relativePath.any { it.toString().startsWith("jars-") }
                             && !entry.name.endsWith(".lock")) {
                             entries << entry
