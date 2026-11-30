@@ -194,6 +194,10 @@ You will get both the JFR file and flame graph visualizations of the data, which
 In order to profile with JFR, add the `--profile jfr` option. 
 You can change the profiler settings using `--jfr-settings`, specifying either the path to a `.jfc` file or the name of a built-in template like `profile`.
 
+With Gradle 9.7 and later, Gradle also records its build operations in the JFR file.
+Stacks and flame graphs then start with the build operations each sample was taken in (e.g. `Run build;Configure build;Configure project :app`), so you can see which phase, project or task the time is spent in.
+Samples taken outside any build operation are grouped under `[no build operation]`.
+
 ### Heap dump
 
 To capture a heap dump at the end of each measured build, add the `--profile heap-dump` option. You can use this with other `--profile` options.
