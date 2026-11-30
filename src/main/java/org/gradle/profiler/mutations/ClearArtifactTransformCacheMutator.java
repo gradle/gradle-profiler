@@ -14,17 +14,18 @@ public class ClearArtifactTransformCacheMutator extends AbstractCacheCleanupMuta
     @Override
     protected List<File> collectCacheDirs(File cachesDir) {
         List<File> cacheDirs = super.collectCacheDirs(cachesDir);
-        // Since Gradle 8.12, the artifact transforms cache is stored per Gradle version in caches/<version>/transforms
+        // Since Gradle 8.12, the artifact transforms cache is stored per Gradle version in caches/<version>/transforms.
+        // The version directory may also hold a snapshot, RC or milestone version, so instead of matching a version
+        // pattern we clean the transforms directory of any caches child that has one. Other caches children
+        // (modules-2, jars-*, build-cache-1, journal-1, ...) don't have a transforms directory and are left alone.
         File[] cachesChildren = cachesDir.listFiles();
         if (cachesChildren == null) {
             throw new IllegalStateException(String.format("Cannot list cache directories in %s", cachesDir));
         }
         for (File cachesChild : cachesChildren) {
-            if (cachesChild.getName().matches("\\d+(\\.\\d+)*")) {
-                File transformsDir = new File(cachesChild, "transforms");
-                if (transformsDir.isDirectory()) {
-                    cacheDirs.add(transformsDir);
-                }
+            File transformsDir = new File(cachesChild, "transforms");
+            if (transformsDir.isDirectory()) {
+                cacheDirs.add(transformsDir);
             }
         }
         return cacheDirs;
