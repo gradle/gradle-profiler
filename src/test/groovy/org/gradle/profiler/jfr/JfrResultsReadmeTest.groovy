@@ -1,5 +1,6 @@
 package org.gradle.profiler.jfr
 
+import org.gradle.profiler.flamegraph.BuildOperationTable
 import org.gradle.profiler.flamegraph.DetailLevel
 import org.gradle.profiler.flamegraph.EventType
 import org.gradle.profiler.flamegraph.Stacks
@@ -35,6 +36,21 @@ class JfrResultsReadmeTest extends Specification {
         readme.contains("jfr print --events org.gradle.internal.operations.BuildOperation scenario.jfr\n")
     }
 
+    def "points to the build operation table when there is one"() {
+        given:
+        new File(dir, "scenario" + BuildOperationTable.FILE_SUFFIX).text = "wall_ms\tcount\tcpu_samples\tself_cpu_samples\twall_ms_per_build\toperation\n"
+        def stacks = [stacks(EventType.CPU, DetailLevel.SIMPLIFIED, "Run build_[k];Foo.bar()_[j] 1")]
+
+        when:
+        JfrResultsReadme.write(new File(dir, "scenario.jfr"), "scenario", stacks)
+
+        then:
+        def readme = new File(dir, "README.md").text
+        readme.contains("Start with `scenario-cpu-simplified-stacks.txt` for CPU and `scenario-build-operations.tsv` for wall time.")
+        readme.contains("- `scenario-build-operations.tsv`: wall time and CPU samples per build operation")
+        readme.contains("- `wall_ms_per_build`:")
+    }
+
     def "names the first recording when there is one per build"() {
         given:
         def jfrDir = new File(dir, "scenario.jfr")
@@ -64,6 +80,7 @@ class JfrResultsReadmeTest extends Specification {
         readme.contains("2 CPU samples")
         !readme.contains("_[k]")
         !readme.contains("org.gradle.internal.operations.BuildOperation")
+        !readme.contains("build-operations.tsv")
     }
 
     private Stacks stacks(EventType type, DetailLevel level, String... lines) {

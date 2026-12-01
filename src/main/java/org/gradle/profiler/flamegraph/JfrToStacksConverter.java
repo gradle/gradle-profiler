@@ -73,7 +73,18 @@ public class JfrToStacksConverter {
                 }
             }
         }
+        writeBuildOperationTable(recordings, new File(jfrFile.getParentFile(), outputBaseName + BuildOperationTable.FILE_SUFFIX));
         return stacks;
+    }
+
+    private static void writeBuildOperationTable(List<Recording> recordings, File file) {
+        BuildOperationTable table = new BuildOperationTable();
+        for (Recording recording : recordings) {
+            table.add(recording.buildOperations, recording.events);
+        }
+        if (!table.isEmpty()) {
+            table.write(file);
+        }
     }
 
     @Nullable

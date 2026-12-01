@@ -1,5 +1,6 @@
 package org.gradle.profiler.jfr;
 
+import org.gradle.profiler.flamegraph.BuildOperationTable;
 import org.gradle.profiler.flamegraph.DetailLevel;
 import org.gradle.profiler.flamegraph.EventType;
 import org.gradle.profiler.flamegraph.FlameGraphGenerator;
@@ -30,8 +31,14 @@ class JfrResultsReadme {
 
         Stacks cpu = find(stacks, EventType.CPU, DetailLevel.SIMPLIFIED);
         StackSummary cpuSummary = cpu == null ? null : StackSummary.of(cpu.getFile());
+        File operationsTable = new File(outputDir, baseName + BuildOperationTable.FILE_SUFFIX);
+        boolean hasOperationsTable = operationsTable.isFile();
         if (cpu != null) {
-            out.append("Start with `").append(cpu.getFile().getName()).append("`.\n\n");
+            out.append("Start with `").append(cpu.getFile().getName()).append("`");
+            if (hasOperationsTable) {
+                out.append(" for CPU and `").append(operationsTable.getName()).append("` for wall time");
+            }
+            out.append(".\n\n");
         }
 
         out.append("## Files\n\n");
@@ -45,6 +52,9 @@ class JfrResultsReadme {
                 .append(stack.getType().getDisplayName()).append(", counted in ").append(stack.getType().getUnitOfMeasure()).append(", ")
                 .append(stack.getLevel() == DetailLevel.RAW ? "all frames" : "simplified: Gradle infrastructure frames collapsed, simple class names")
                 .append(".\n");
+        }
+        if (hasOperationsTable) {
+            out.append("- `").append(operationsTable.getName()).append("`: wall time and CPU samples per build operation, tab-separated, slowest first. Columns are under Wall time.\n");
         }
         if (new File(outputDir, cpu == null ? "" : cpu.getFileBaseName() + FlameGraphGenerator.FLAME_FILE_SUFFIX).isFile()) {
             out.append("- `*").append(FlameGraphGenerator.FLAME_FILE_SUFFIX).append("`, `*").append(FlameGraphGenerator.ICICLE_FILE_SUFFIX)
@@ -76,12 +86,25 @@ class JfrResultsReadme {
         out.append("\n## Wall time\n\n");
         out.append("CPU samples show where CPU time went, not where the build waited. ");
         out.append("For waiting, see the monitor-blocked and IO stacks, if present.\n");
+        if (hasOperationsTable) {
+            out.append("\n`").append(operationsTable.getName()).append("` has one row per build operation name:\n\n");
+            out.append("- `wall_ms`: wall time, summed over the operations with that name. Operations running in parallel can add up to more than the build took.\n");
+            out.append("- `count`: number of operations with that name.\n");
+            out.append("- `cpu_samples`: CPU samples taken in the operation or in anything it ran.\n");
+            out.append("- `self_cpu_samples`: CPU samples taken while no more specific operation ran on that thread.\n");
+            out.append("- `wall_ms_per_build`: `wall_ms` split by build, in the order the builds ran.\n");
+            out.append("- `operation`: the display name.\n");
+        }
         if (cpuSummary != null && cpuSummary.hasBuildOperations) {
-            out.append("\nThe recording also has one `org.gradle.internal.operations.BuildOperation` event per build operation, with its wall time:\n\n");
+            out.append("\nFor single operations, the recording has one `org.gradle.internal.operations.BuildOperation` event per build operation:\n\n");
             out.append("    jfr print --events org.gradle.internal.operations.BuildOperation ").append(recordingPath(jfrFile)).append("\n\n");
             out.append("Fields: `operationId`, `parentId` (0 for the root), `displayName`, and on newer Gradle versions `applicationId` and `startThread`. ");
             out.append("The event's start time and duration are the operation's.\n");
         }
+
+        out.append("\n## Elsewhere\n\n");
+        out.append("- With `--benchmark`, `benchmark.csv` and `benchmark.json` in the profiler output directory have each build's total time, warm-up builds included.\n");
+        out.append("- With more than one scenario, `diffs/` has differential stacks between the scenarios.\n");
 
         try {
             Files.write(new File(outputDir, FILE_NAME).toPath(), out.toString().getBytes(StandardCharsets.UTF_8));

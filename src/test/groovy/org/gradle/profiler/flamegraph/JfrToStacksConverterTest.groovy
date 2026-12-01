@@ -76,6 +76,47 @@ class JfrToStacksConverterTest extends Specification {
         lines.any { it.startsWith("Run build_[k];Execute container callback action [Apply plugin 'my.plugin' to project ':app']_[k];") }
     }
 
+    def "writes wall time and CPU samples per build operation"() {
+        given:
+        def jfrFile = record {
+            buildOperation(1, 0, "Run build") {
+                buildOperation(2, 1, "Task :a") { burnCpu(500) }
+            }
+            buildOperation(3, 0, "Clean up caches") {}
+            buildOperation(10, 0, "Run build") {
+                buildOperation(11, 10, "Task :a") { burnCpu(500) }
+                buildOperation(12, 10, "Task :b") { Thread.sleep(300) }
+            }
+        }
+
+        when:
+        converter.generateStacks(jfrFile, "test")
+
+        then:
+        def lines = new File(tmpDir, "test" + BuildOperationTable.FILE_SUFFIX).readLines()
+        lines[0] == "wall_ms\tcount\tcpu_samples\tself_cpu_samples\twall_ms_per_build\toperation"
+        def rows = lines.drop(1).collect { it.split("\t") }.collectEntries { [it[5], it] }
+        rows.keySet() == ["Run build", "Task :a", "Task :b", "Clean up caches"] as Set
+        lines[1].endsWith("\tRun build")
+        // Two builds; the clean up belongs to the first
+        rows.values().every { it[4].split(",").size() == 2 }
+        rows["Clean up caches"][4].endsWith(",0")
+
+        def runBuild = rows["Run build"]
+        runBuild[1] == "2"
+        runBuild[4].split(",").every { (it as long) >= 300 }
+
+        def taskA = rows["Task :a"]
+        taskA[1] == "2"
+        (taskA[2] as long) > 0
+        taskA[2] == taskA[3]
+        (runBuild[2] as long) >= (taskA[2] as long)
+
+        def taskB = rows["Task :b"]
+        (taskB[0] as long) >= 300
+        taskB[4].startsWith("0,")
+    }
+
     def "does not add build operation frames when the recording has no build operations"() {
         given:
         def jfrFile = record { burnCpu(1000) }
@@ -87,6 +128,7 @@ class JfrToStacksConverterTest extends Specification {
         def lines = cpuStacks(stacks, DetailLevel.SIMPLIFIED).file.readLines()
         !lines.isEmpty()
         lines.every { !it.contains("_[k]") && !it.startsWith("[no build operation]") }
+        !new File(tmpDir, "test" + BuildOperationTable.FILE_SUFFIX).exists()
     }
 
     private File record(Closure<?> action) {

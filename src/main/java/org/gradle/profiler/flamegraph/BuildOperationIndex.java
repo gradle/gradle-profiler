@@ -16,12 +16,14 @@ import org.openjdk.jmc.flightrecorder.JfrAttributes;
 import javax.annotation.Nullable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Build operations recorded as JFR events by Gradle 9.7+ (enabled with {@code -Dorg.gradle.internal.operations.jfr=true}),
@@ -101,6 +103,15 @@ class BuildOperationIndex {
      */
     @Nullable
     List<String> operationChainAt(IItem sample) {
+        Operation innermost = innermostOperationAt(sample);
+        return innermost == null ? null : chainOf(innermost);
+    }
+
+    /**
+     * Returns the innermost build operation running on the sample's thread at the sample's time, if any.
+     */
+    @Nullable
+    Operation innermostOperationAt(IItem sample) {
         IType<IItem> type = ItemToolkit.getItemType(sample);
         IMemberAccessor<IMCThread, IItem> threadAccessor = JfrAttributes.EVENT_THREAD.getAccessor(type);
         IMemberAccessor<IQuantity, IItem> timeAccessor = JfrAttributes.START_TIME.getAccessor(type);
@@ -116,17 +127,31 @@ class BuildOperationIndex {
         if (operations == null) {
             return null;
         }
-        Operation innermost = operations.innermostAt(toEpochNanos(time));
-        return innermost == null ? null : chainOf(innermost);
+        return operations.innermostAt(toEpochNanos(time));
+    }
+
+    Collection<Operation> operations() {
+        return operationsById.values();
+    }
+
+    /**
+     * Returns the operation and its parents, innermost first.
+     */
+    List<Operation> ancestry(Operation operation) {
+        if (operation.ancestry == null) {
+            List<Operation> ancestry = new ArrayList<>();
+            // Parents may run on other threads, so follow parent ids rather than per-thread nesting
+            for (Operation current = operation; current != null && ancestry.size() <= operationsById.size(); current = operationsById.get(current.parentId)) {
+                ancestry.add(current);
+            }
+            operation.ancestry = ancestry;
+        }
+        return operation.ancestry;
     }
 
     private List<String> chainOf(Operation operation) {
         if (operation.chain == null) {
-            List<String> chain = new ArrayList<>();
-            // Parents may run on other threads, so follow parent ids rather than per-thread nesting
-            for (Operation current = operation; current != null && chain.size() <= operationsById.size(); current = operationsById.get(current.parentId)) {
-                chain.add(current.displayName);
-            }
+            List<String> chain = ancestry(operation).stream().map(o -> o.displayName).collect(Collectors.toList());
             Collections.reverse(chain);
             operation.chain = chain;
         }
@@ -158,7 +183,7 @@ class BuildOperationIndex {
         return time.clampedLongValueIn(UnitLookup.EPOCH_NS);
     }
 
-    private static class Operation {
+    static class Operation {
         final long id;
         final long parentId;
         final long applicationId;
@@ -169,6 +194,7 @@ class BuildOperationIndex {
          * The operation on the same thread that encloses this one in time, if any.
          */
         Operation enclosing;
+        List<Operation> ancestry;
         List<String> chain;
 
         Operation(long id, long parentId, long applicationId, String displayName, long start, long end) {
