@@ -1,7 +1,10 @@
 package org.gradle.profiler
 
 import org.gradle.profiler.fixtures.compatibility.gradle.AbstractGradleCrossVersionTest
+import org.gradle.profiler.fixtures.file.LeaksFileHandles
 
+// https://github.com/gradle/gradle-profiler/issues/714
+@LeaksFileHandles({ OperatingSystem.isWindows() && it.name == "native-platform.dll" })
 class ClearCacheMutatorsGradleCrossVersionTest extends AbstractGradleCrossVersionTest {
 
     // See: https://github.com/gradle/gradle-profiler/issues/603
@@ -82,9 +85,9 @@ class ClearCacheMutatorsGradleCrossVersionTest extends AbstractGradleCrossVersio
 
         then:
         // The transform cache is cleaned before every build, so the transform has to re-run
-        // once per build: probe + warm-up + measured iteration. This holds for any cache
-        // layout, so the assertion does not encode knowledge about where the cache lives.
-        logFile.find("Transforming guava-21\\.0\\.jar to").size() == totalProbeAndRunCount
+        // in every warm-up and measured build (the probe build only runs `help`). This holds
+        // for any cache layout, so the assertion does not encode where the cache lives.
+        logFile.find("Transforming guava-21.0.jar to").size() == totalRunCount
     }
 
     def "clears build cache when asked"() {
@@ -150,25 +153,19 @@ class ClearCacheMutatorsGradleCrossVersionTest extends AbstractGradleCrossVersio
         buildFile << """
             apply plugin: "java"
 
-            def jarsCacheEntries(File gradleHome) {
-                def cachesDir = new File(gradleHome, "caches")
-                def entries = []
-                if (cachesDir.isDirectory()) {
-                    cachesDir.eachFileRecurse { entry ->
-                        def relativePath = cachesDir.toPath().relativize(entry.toPath())
-                        if (entry.isFile() && relativePath.nameCount > 1
-                            && relativePath.any { it.toString().startsWith("jars-") }
-                            && !entry.name.endsWith(".lock")) {
-                            entries << entry
-                        }
-                    }
-                }
-                return entries
+            def jarsCacheDirs(File gradleHome) {
+                new File(gradleHome, "caches").listFiles().findAll { it.directory && it.name.startsWith("jars-") }
             }
 
-            task checkNoJarsCacheBefore {
+            // The build itself populates the jars cache (compiled scripts) before any task runs,
+            // so we can't check that it's empty. Instead, every build checks that the canary
+            // planted by the previous build is gone, and plants a new one.
+            task checkJarsCacheCleared {
                 doFirst {
-                    assert jarsCacheEntries(gradle.gradleUserHomeDir).empty
+                    def dirs = jarsCacheDirs(gradle.gradleUserHomeDir)
+                    assert !dirs.empty
+                    dirs.each { assert !new File(it, "canary").exists() }
+                    dirs.each { new File(it, "canary").text = "planted" }
                 }
             }
         """
@@ -188,7 +185,7 @@ class ClearCacheMutatorsGradleCrossVersionTest extends AbstractGradleCrossVersio
                 // Warm daemons don't allow cleaning caches
                 daemon = cold
                 clear-jars-cache-before = BUILD
-                tasks = ["checkNoJarsCacheBefore", "clean", "compileJava"]
+                tasks = ["checkJarsCacheCleared", "clean", "compileJava"]
             }
         """
 
