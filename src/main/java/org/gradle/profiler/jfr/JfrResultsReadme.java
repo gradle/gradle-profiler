@@ -98,7 +98,7 @@ class JfrResultsReadme {
         if (cpuSummary != null && cpuSummary.hasBuildOperations) {
             out.append("\nFor single operations, the recording has one `org.gradle.internal.operations.BuildOperation` event per build operation:\n\n");
             out.append("    jfr print --events org.gradle.internal.operations.BuildOperation ").append(recordingPath(jfrFile)).append("\n\n");
-            out.append("Fields: `operationId`, `parentId` (0 for the root), `displayName`, and on newer Gradle versions `applicationId` and `startThread`. ");
+            out.append("Fields: `operationId`, `parentId` (0 for the root), `displayName`, and on newer Gradle versions `applicationId` and `detailsClassName`. ");
             out.append("The event's start time and duration are the operation's.\n");
         }
 
