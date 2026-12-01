@@ -30,8 +30,26 @@ class JfrResultsReadmeTest extends Specification {
         readme.contains("- `scenario.jfr`: the JFR recording with all events.")
         readme.contains("- `scenario-cpu-raw-stacks.txt`: CPU, counted in samples, all frames.")
         readme.contains("`..._[k]`: a Gradle build operation")
+        readme.contains("The stack with the most samples starts with `Run build_[k];Configure build_[k]`.")
         readme.contains("4 CPU samples; one sample is 25.00% of the total.")
-        readme.contains("jfr print --events org.gradle.internal.operations.BuildOperation")
+        readme.contains("jfr print --events org.gradle.internal.operations.BuildOperation scenario.jfr\n")
+    }
+
+    def "names the first recording when there is one per build"() {
+        given:
+        def jfrDir = new File(dir, "scenario.jfr")
+        jfrDir.mkdirs()
+        new File(jfrDir, "jfr-1.jfr").createNewFile()
+        new File(jfrDir, "jfr-0.jfr").createNewFile()
+        def stacks = [stacks(EventType.CPU, DetailLevel.SIMPLIFIED, "Run build_[k];Foo.bar()_[j] 1")]
+
+        when:
+        JfrResultsReadme.write(jfrDir, "scenario", stacks)
+
+        then:
+        def readme = new File(dir, "README.md").text
+        readme.contains("- `scenario.jfr`: the JFR recordings, one per build")
+        readme.contains("jfr print --events org.gradle.internal.operations.BuildOperation scenario.jfr/jfr-0.jfr\n")
     }
 
     def "does not describe build operations when the stacks have none"() {

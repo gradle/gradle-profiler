@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -55,7 +56,8 @@ class JfrResultsReadme {
         out.append("`count` is in the unit listed above, summed over all builds in the recording.\n");
         if (cpuSummary != null && cpuSummary.hasBuildOperations) {
             out.append("\n");
-            out.append("- `..._[k]`: a Gradle build operation, e.g. `Run build_[k];Configure build_[k];Configure project :app_[k]`. Build operations come first, outermost first.\n");
+            out.append("- `..._[k]`: a Gradle build operation. Build operations come first, outermost first. ")
+                .append("The stack with the most samples starts with `").append(cpuSummary.hottestBuildOperations).append("`.\n");
             out.append("- `..._[j]`: a Java frame.\n");
             out.append("- `[no build operation]`: samples on threads not running a build operation at the time, e.g. daemon or background threads.\n");
             out.append("- `<operation> [Apply plugin <id> to project <path>]`: a callback or listener, followed by the plugin or script that registered it.\n");
@@ -76,7 +78,7 @@ class JfrResultsReadme {
         out.append("For waiting, see the monitor-blocked and IO stacks, if present.\n");
         if (cpuSummary != null && cpuSummary.hasBuildOperations) {
             out.append("\nThe recording also has one `org.gradle.internal.operations.BuildOperation` event per build operation, with its wall time:\n\n");
-            out.append("    jfr print --events org.gradle.internal.operations.BuildOperation <recording>.jfr\n\n");
+            out.append("    jfr print --events org.gradle.internal.operations.BuildOperation ").append(recordingPath(jfrFile)).append("\n\n");
             out.append("Fields: `operationId`, `parentId` (0 for the root), `displayName`, and on newer Gradle versions `applicationId` and `startThread`. ");
             out.append("The event's start time and duration are the operation's.\n");
         }
@@ -88,6 +90,21 @@ class JfrResultsReadme {
         }
     }
 
+    /**
+     * Path of the recording relative to the README. With one recording per build, the first one.
+     */
+    private static String recordingPath(File jfrFile) {
+        if (!jfrFile.isDirectory()) {
+            return jfrFile.getName();
+        }
+        File[] recordings = jfrFile.listFiles((dir, name) -> name.endsWith(".jfr"));
+        if (recordings == null || recordings.length == 0) {
+            return jfrFile.getName() + "/<recording>.jfr";
+        }
+        Arrays.sort(recordings);
+        return jfrFile.getName() + "/" + recordings[0].getName();
+    }
+
     private static Stacks find(List<Stacks> stacks, EventType type, DetailLevel level) {
         return stacks.stream().filter(s -> s.getType() == type && s.getLevel() == level).findFirst().orElse(null);
     }
@@ -95,15 +112,21 @@ class JfrResultsReadme {
     private static class StackSummary {
         final long total;
         final boolean hasBuildOperations;
+        /**
+         * Build operation frames of the stack with the most samples, e.g. {@code Run build_[k];Configure build_[k]}.
+         */
+        final String hottestBuildOperations;
 
-        private StackSummary(long total, boolean hasBuildOperations) {
+        private StackSummary(long total, String hottestBuildOperations) {
             this.total = total;
-            this.hasBuildOperations = hasBuildOperations;
+            this.hasBuildOperations = hottestBuildOperations != null;
+            this.hottestBuildOperations = hottestBuildOperations;
         }
 
         static StackSummary of(File stacksFile) {
             long total = 0;
-            boolean hasBuildOperations = false;
+            long hottestCount = 0;
+            String hottestBuildOperations = null;
             try (BufferedReader reader = Files.newBufferedReader(stacksFile.toPath(), StandardCharsets.UTF_8)) {
                 String line;
                 while ((line = reader.readLine()) != null) {
@@ -111,13 +134,38 @@ class JfrResultsReadme {
                     if (separator < 0) {
                         continue;
                     }
-                    total += Long.parseLong(line.substring(separator + 1));
-                    hasBuildOperations |= line.substring(0, separator).contains(BUILD_OPERATION_FRAME_SUFFIX + ";");
+                    long count = Long.parseLong(line.substring(separator + 1));
+                    total += count;
+                    String buildOperations = buildOperationPrefix(line.substring(0, separator));
+                    if (buildOperations != null && (hottestBuildOperations == null || count > hottestCount)) {
+                        hottestCount = count;
+                        hottestBuildOperations = buildOperations;
+                    }
                 }
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
-            return new StackSummary(total, hasBuildOperations);
+            return new StackSummary(total, hottestBuildOperations);
+        }
+
+        /**
+         * The leading build operation frames of a stack, or null if it has none.
+         */
+        private static String buildOperationPrefix(String stack) {
+            int end = -1;
+            int frameStart = 0;
+            while (frameStart < stack.length()) {
+                int frameEnd = stack.indexOf(';', frameStart);
+                if (frameEnd < 0) {
+                    frameEnd = stack.length();
+                }
+                if (!stack.substring(frameStart, frameEnd).endsWith(BUILD_OPERATION_FRAME_SUFFIX)) {
+                    break;
+                }
+                end = frameEnd;
+                frameStart = frameEnd + 1;
+            }
+            return end < 0 ? null : stack.substring(0, end);
         }
     }
 }
