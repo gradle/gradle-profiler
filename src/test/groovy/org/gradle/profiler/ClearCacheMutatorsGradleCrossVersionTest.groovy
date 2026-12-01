@@ -201,4 +201,51 @@ class ClearCacheMutatorsGradleCrossVersionTest extends AbstractGradleCrossVersio
         then:
         noExceptionThrown()
     }
+
+    def "clears caches only after the stopped daemon has exited"() {
+        given:
+        warmups = 2
+        iterations = 2
+        buildFile << """
+            apply plugin: "java"
+
+            def jarsCacheDir = new File(gradle.gradleUserHomeDir, "caches/jars-9")
+
+            // Every build checks that the marker written by the previous daemon during its shutdown is gone,
+            // and makes its own daemon write a marker while it shuts down.
+            // If the profiler clears the cache before the stopped daemon has exited, the marker survives.
+            task checkCacheClearedAfterDaemonExit {
+                doFirst {
+                    assert !new File(jarsCacheDir, "late-marker").exists()
+                    def dir = jarsCacheDir
+                    Runtime.runtime.addShutdownHook(new Thread({
+                        Thread.sleep(2000)
+                        dir.mkdirs()
+                        new File(dir, "late-marker").text = "written during daemon shutdown"
+                    }))
+                }
+            }
+        """
+
+        def scenarios = file("performance.scenario")
+        scenarios.text = """
+            buildTarget {
+                daemon = cold
+                clear-jars-cache-before = BUILD
+                tasks = ["checkCacheClearedAfterDaemonExit"]
+            }
+        """
+
+        when:
+        run([
+            "--gradle-version", gradleVersion,
+            "--benchmark",
+            "--scenario-file", scenarios.absolutePath,
+            "--gradle-user-home", new File(projectDir, 'gradle-user-home').absolutePath,
+            "buildTarget"
+        ])
+
+        then:
+        noExceptionThrown()
+    }
 }
