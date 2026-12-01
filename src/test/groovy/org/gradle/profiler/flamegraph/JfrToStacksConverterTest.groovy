@@ -18,6 +18,7 @@ class JfrToStacksConverterTest extends Specification {
             new ValueDescriptor(long, "operationId"),
             new ValueDescriptor(long, "parentId"),
             new ValueDescriptor(String, "displayName"),
+            new ValueDescriptor(long, "applicationId"),
         ]
     )
 
@@ -54,6 +55,27 @@ class JfrToStacksConverterTest extends Specification {
         }
     }
 
+    def "names the plugin or script that registered a callback"() {
+        given:
+        def jfrFile = record {
+            buildOperation(1, 0, "Run build") {
+                buildOperation(2, 1, "Apply plugin 'my.plugin' to project ':app'", 7) {
+                    burnCpu(10)
+                }
+                buildOperation(3, 1, "Execute container callback action", 7) {
+                    burnCpu(1000)
+                }
+            }
+        }
+
+        when:
+        def stacks = converter.generateStacks(jfrFile, "test")
+
+        then:
+        def lines = cpuStacks(stacks, DetailLevel.SIMPLIFIED).file.readLines()
+        lines.any { it.startsWith("Run build_[k];Execute container callback action [Apply plugin 'my.plugin' to project ':app']_[k];") }
+    }
+
     def "does not add build operation frames when the recording has no build operations"() {
         given:
         def jfrFile = record { burnCpu(1000) }
@@ -82,12 +104,17 @@ class JfrToStacksConverterTest extends Specification {
     }
 
     private static void buildOperation(long id, long parentId, String displayName, Closure<?> action) {
+        buildOperation(id, parentId, displayName, 0, action)
+    }
+
+    private static void buildOperation(long id, long parentId, String displayName, long applicationId, Closure<?> action) {
         Event event = BUILD_OPERATION_EVENTS.newEvent()
         event.begin()
         action()
         event.set(0, id)
         event.set(1, parentId)
         event.set(2, displayName)
+        event.set(3, applicationId)
         event.commit()
     }
 

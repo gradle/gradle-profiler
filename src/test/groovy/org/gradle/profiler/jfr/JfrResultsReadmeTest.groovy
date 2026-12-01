@@ -1,0 +1,57 @@
+package org.gradle.profiler.jfr
+
+import org.gradle.profiler.flamegraph.DetailLevel
+import org.gradle.profiler.flamegraph.EventType
+import org.gradle.profiler.flamegraph.Stacks
+import spock.lang.Specification
+import spock.lang.TempDir
+
+class JfrResultsReadmeTest extends Specification {
+
+    @TempDir
+    File dir
+
+    def "describes stacks with build operations"() {
+        given:
+        def jfr = new File(dir, "scenario.jfr")
+        def stacks = [
+            stacks(EventType.CPU, DetailLevel.SIMPLIFIED,
+                "Run build_[k];Configure build_[k];Foo.bar()_[j] 3",
+                "[no build operation];Thread.run()_[j] 1"),
+            stacks(EventType.CPU, DetailLevel.RAW, "Run build_[k];Foo.bar(int)_[j] 4"),
+        ]
+
+        when:
+        JfrResultsReadme.write(jfr, "scenario", stacks)
+
+        then:
+        def readme = new File(dir, "README.md").text
+        readme.contains("Start with `scenario-cpu-simplified-stacks.txt`.")
+        readme.contains("- `scenario.jfr`: the JFR recording with all events.")
+        readme.contains("- `scenario-cpu-raw-stacks.txt`: CPU, counted in samples, all frames.")
+        readme.contains("`..._[k]`: a Gradle build operation")
+        readme.contains("4 CPU samples; one sample is 25.00% of the total.")
+        readme.contains("jfr print --events org.gradle.internal.operations.BuildOperation")
+    }
+
+    def "does not describe build operations when the stacks have none"() {
+        given:
+        def stacks = [stacks(EventType.CPU, DetailLevel.SIMPLIFIED, "Thread.run()_[j];Foo.bar()_[j] 2")]
+
+        when:
+        JfrResultsReadme.write(new File(dir, "scenario.jfr"), "scenario", stacks)
+
+        then:
+        def readme = new File(dir, "README.md").text
+        readme.contains("2 CPU samples")
+        !readme.contains("_[k]")
+        !readme.contains("org.gradle.internal.operations.BuildOperation")
+    }
+
+    private Stacks stacks(EventType type, DetailLevel level, String... lines) {
+        def baseName = "scenario" + Stacks.postFixFor(type, level)
+        def file = new File(dir, baseName + Stacks.STACKS_FILE_SUFFIX)
+        file.text = lines.join("\n") + "\n"
+        new Stacks(file, type, level, baseName)
+    }
+}

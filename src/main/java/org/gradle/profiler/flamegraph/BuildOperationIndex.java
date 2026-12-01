@@ -41,6 +41,8 @@ class BuildOperationIndex {
             IMemberAccessor<Object, IItem> id = fieldAccessor(type, "operationId");
             IMemberAccessor<Object, IItem> parentId = fieldAccessor(type, "parentId");
             IMemberAccessor<Object, IItem> displayName = fieldAccessor(type, "displayName");
+            // Only recorded by Gradle versions newer than 9.7
+            IMemberAccessor<Object, IItem> applicationId = fieldAccessor(type, "applicationId");
             IMemberAccessor<IQuantity, IItem> start = JfrAttributes.START_TIME.getAccessor(type);
             IMemberAccessor<IQuantity, IItem> end = JfrAttributes.END_TIME.getAccessor(type);
             IMemberAccessor<IMCThread, IItem> thread = JfrAttributes.EVENT_THREAD.getAccessor(type);
@@ -55,6 +57,7 @@ class BuildOperationIndex {
                 Operation operation = new Operation(
                     toLong(id.getMember(event)),
                     toLong(parentId.getMember(event)),
+                    applicationId == null ? 0 : toLong(applicationId.getMember(event)),
                     String.valueOf(displayName.getMember(event)),
                     toEpochNanos(start.getMember(event)),
                     toEpochNanos(end.getMember(event))
@@ -64,7 +67,28 @@ class BuildOperationIndex {
             }
         }
         byThread.forEach((threadId, operations) -> index.operationsByThread.put(threadId, new ThreadOperations(operations)));
+        index.nameOwnedOperations();
         return index;
+    }
+
+    /**
+     * Callbacks and listeners carry the application id of the plugin or script that registered them.
+     * The plugin or script application itself carries the same id and starts before anything it registers,
+     * so the earliest operation with a given id is the owner.
+     */
+    private void nameOwnedOperations() {
+        Map<Long, Operation> owners = new HashMap<>();
+        for (Operation operation : operationsById.values()) {
+            if (operation.applicationId != 0) {
+                owners.merge(operation.applicationId, operation, (a, b) -> a.start <= b.start ? a : b);
+            }
+        }
+        for (Operation operation : operationsById.values()) {
+            Operation owner = owners.get(operation.applicationId);
+            if (owner != null && owner != operation) {
+                operation.displayName = operation.displayName + " [" + owner.displayName + "]";
+            }
+        }
     }
 
     boolean isEmpty() {
@@ -137,7 +161,8 @@ class BuildOperationIndex {
     private static class Operation {
         final long id;
         final long parentId;
-        final String displayName;
+        final long applicationId;
+        String displayName;
         final long start;
         final long end;
         /**
@@ -146,9 +171,10 @@ class BuildOperationIndex {
         Operation enclosing;
         List<String> chain;
 
-        Operation(long id, long parentId, String displayName, long start, long end) {
+        Operation(long id, long parentId, long applicationId, String displayName, long start, long end) {
             this.id = id;
             this.parentId = parentId;
+            this.applicationId = applicationId;
             this.displayName = displayName;
             this.start = start;
             this.end = end;
