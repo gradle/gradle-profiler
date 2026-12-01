@@ -646,10 +646,31 @@ class ScenarioLoaderTest extends Specification {
 
         then:
         def ex = thrown IllegalStateException
-        ex.message == "Scenario 'default' is invalid: ClearArtifactTransformCacheMutator($schedule) is not allowed to be executed between builds with invoker `gradle` command"
+        ex.message == "Scenario 'default' is invalid: ClearArtifactTransformCacheMutator($schedule) is not allowed to be executed between builds with invoker `gradle` command. " +
+            "The SCENARIO schedule is the only schedule allowed with this invoker: set <mutator-key> = SCENARIO"
 
         where:
         schedule << [BUILD, CLEANUP]
+    }
+
+    def "incompatibility message for tooling API invoker suggests the allowed alternatives"() {
+        def settings = settings(GradleBuildInvoker.ToolingApi)
+
+        scenarioFile << """
+            default {
+                tasks = ["help"]
+
+                clear-build-cache-before = BUILD
+            }
+        """
+
+        when:
+        loadScenarios(scenarioFile, settings, Mock(GradleBuildConfigurationReader))
+
+        then:
+        def ex = thrown IllegalStateException
+        ex.message == "Scenario 'default' is invalid: ClearBuildCacheMutator(BUILD) is not allowed to be executed between builds with invoker Tooling API. " +
+            "The SCENARIO schedule is the only schedule allowed with this invoker: set <mutator-key> = SCENARIO"
     }
 
     def "can load scenario with build operations trace = #trace"() {
