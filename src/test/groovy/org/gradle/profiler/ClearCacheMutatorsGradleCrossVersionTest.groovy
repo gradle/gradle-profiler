@@ -4,7 +4,9 @@ import org.gradle.profiler.fixtures.compatibility.gradle.AbstractGradleCrossVers
 import org.gradle.profiler.fixtures.file.LeaksFileHandles
 
 // https://github.com/gradle/gradle-profiler/issues/714
-@LeaksFileHandles({ OperatingSystem.isWindows() && it.name == "native-platform.dll" })
+// The Gradle user home is inside the test dir, so the native libraries Gradle loads from it are held open too,
+// e.g. native-platform-file-events.dll
+@LeaksFileHandles({ OperatingSystem.isWindows() && it.name.startsWith("native-platform") && it.name.endsWith(".dll") })
 class ClearCacheMutatorsGradleCrossVersionTest extends AbstractGradleCrossVersionTest {
 
     // See: https://github.com/gradle/gradle-profiler/issues/603
