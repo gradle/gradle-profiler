@@ -72,6 +72,28 @@ class HeapDumpIntegrationTest extends AbstractProfilerIntegrationTest {
         assertHasFile("heap-4.jmap")
     }
 
+    def "generates a heap dump when run with #mode"() {
+        given:
+        instrumentedBuildScript()
+
+        when:
+        new Main().run("--project-dir", projectDir.absolutePath, "--output-dir", outputDir.absolutePath, "--gradle-version", latestSupportedGradleVersion, "--profile", "heap-dump", flag, "assemble")
+
+        then:
+        // 1 warm up and 1 measured build
+        assertIsHprof("heap-1.hprof")
+        assertIsJmap("heap-1.jmap")
+        assertIsHprof("heap-2.hprof")
+        assertIsJmap("heap-2.jmap")
+        assertDoesNotHaveFile("heap-3.hprof")
+        assertDoesNotHaveFile("heap-3.jmap")
+
+        where:
+        mode           | flag
+        "cold daemon"  | "--cold-daemon"
+        "no daemon"    | "--no-daemon"
+    }
+
     private void assertHasFile(String partialName) {
         assert mkFile(partialName).file
     }

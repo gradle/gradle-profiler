@@ -4,4 +4,6 @@ plugins {
 
 dependencies {
     api(gradleApi())
+
+    testImplementation(libs.bundles.testDependencies)
 }

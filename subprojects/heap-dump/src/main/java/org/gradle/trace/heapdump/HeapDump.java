@@ -33,7 +33,6 @@ public class HeapDump {
     }
 
     public static abstract class HeapDumpService implements OperationCompletionListener, Closeable, BuildService<Params> {
-        static int counter = 0;
 
         @Override
         public void onFinish(FinishEvent event) {
@@ -43,7 +42,7 @@ public class HeapDump {
         @Override
         public void close() {
             try {
-                String dumpFileBase = getParameters().getBaseFile().get() + "-heap-" + (++counter);
+                String dumpFileBase = nextDumpFileBase(getParameters().getBaseFile().get());
                 File hprofFile = new File(dumpFileBase + ".hprof");
                 File jmapFile = new File(dumpFileBase + ".jmap");
                 hprofFile.getParentFile().mkdirs();
@@ -64,6 +63,17 @@ public class HeapDump {
                 Files.write(jmapFile.toPath(), Collections.singleton(histogram));
             } catch (Exception e) {
                 throw UncheckedException.throwAsUncheckedException(e);
+            }
+        }
+
+        static String nextDumpFileBase(String baseFile) {
+            int counter = 1;
+            while (true) {
+                String dumpFileBase = baseFile + "-heap-" + counter;
+                if (!new File(dumpFileBase + ".hprof").exists() && !new File(dumpFileBase + ".jmap").exists()) {
+                    return dumpFileBase;
+                }
+                counter++;
             }
         }
     }
