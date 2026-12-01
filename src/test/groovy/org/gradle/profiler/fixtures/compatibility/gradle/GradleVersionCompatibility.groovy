@@ -15,9 +15,6 @@ class GradleVersionCompatibility {
     // `advanced` means support of --measure-build-op, --measure-config-time, --measure-gc
     static GradleVersion minimalGradleVersionWithAdvancedBenchmarking = GradleVersion.version("6.1")
 
-    // See: https://github.com/gradle/gradle-profiler/issues/603
-    static GradleVersion lastGradleVersionSupportingCleanTransformCaches = GradleVersion.version("8.6")
-
     static GradleVersion minimalSupportedGradleVersion = GradleVersion.version("6.0")
 
     static List<GradleVersion> testedGradleVersions = gradleVersions(
@@ -32,17 +29,6 @@ class GradleVersionCompatibility {
         gradleVersions.findAll {
             new DefaultGradleDistribution(it).daemonWorksWith(JavaVersion.current().majorVersion as int)
         }
-    }
-
-    static String transformCacheLocation(String gradleVersionString) {
-        def gradleVersion = GradleVersion.version(gradleVersionString)
-        if (gradleVersion < GradleVersion.version("5.1")) {
-            return 'transforms-1/files-1.1'
-        }
-        if (gradleVersion < GradleVersion.version('6.8')) {
-            return 'transforms-2/files-2.1'
-        }
-        return "transforms-3"
     }
 
     static void checkSupported(String gradleVersion) {
