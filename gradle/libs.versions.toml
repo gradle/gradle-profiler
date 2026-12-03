@@ -38,7 +38,7 @@ protobuf-protoc = { module = "com.google.protobuf:protoc", version.ref = "protob
 slf4j-simple = { module = "org.slf4j:slf4j-simple", version = "2.0.20" }
 spock-core = { module = "org.spockframework:spock-core", version.ref = "spock" }
 spock-junit4 = { module = "org.spockframework:spock-junit4", version.ref = "spock" }
-toolingApi = { module = "org.gradle:gradle-tooling-api", version = "8.14.3" }
+toolingApi = { module = "org.gradle:gradle-tooling-api", version = "8.14.8" }
 typesafe-config = { module = "com.typesafe:config", version = "1.4.10" }
 
 [bundles]
