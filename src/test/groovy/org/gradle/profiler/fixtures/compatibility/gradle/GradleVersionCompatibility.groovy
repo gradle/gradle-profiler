@@ -20,8 +20,8 @@ class GradleVersionCompatibility {
     static List<GradleVersion> testedGradleVersions = gradleVersions(
         minimalSupportedGradleVersion.version,
         "6.9.4",
-        "7.6.4",
-        "8.14.4",
+        "7.6.6",
+        "8.14.8",
         "9.3.1"
     )
 
