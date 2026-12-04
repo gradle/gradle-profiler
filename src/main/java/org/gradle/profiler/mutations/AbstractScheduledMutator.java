@@ -22,7 +22,9 @@ public abstract class AbstractScheduledMutator implements BuildMutator {
     @Override
     public void validate(BuildInvoker invoker) {
         if (schedule != Schedule.SCENARIO && !invoker.allowsMutationBetweenBuilds()) {
-            throw new IllegalStateException(this + " is not allowed to be executed between builds with invoker " + invoker);
+            throw new IllegalStateException(this + " is not allowed to be executed between builds with invoker " + invoker
+                + ". The " + Schedule.SCENARIO + " schedule is the only schedule allowed with this invoker."
+                + " Change the schedule option for this mutator to " + Schedule.SCENARIO + ".");
         }
     }
 
