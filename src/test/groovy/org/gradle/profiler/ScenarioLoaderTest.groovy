@@ -11,6 +11,7 @@ import org.gradle.profiler.gradle.GradleScenarioDefinition
 import org.gradle.profiler.gradle.LoadToolingModelAction
 import org.gradle.profiler.gradle.RunToolingAction
 import org.gradle.profiler.maven.MavenScenarioDefinition
+import org.gradle.profiler.heapdump.HeapDumpProfiler
 import org.gradle.profiler.mutations.AbstractScheduledMutator
 import org.gradle.profiler.report.Format
 import org.gradle.profiler.ide.IdeConfiguration
@@ -866,5 +867,66 @@ class ScenarioLoaderTest extends Specification {
         "clear-transform-cache-before"           | "SCENARIO"
         "clear-jars-cache-before"                | "SCENARIO"
         "show-build-cache-size"                  | "true"
+    }
+
+    def "rejects heap dump profiler with '#gradleArg' gradle arg"() {
+        given:
+        def settings = settingsBuilder().setProfiler(new HeapDumpProfiler()).build()
+
+        scenarioFile << """
+            default {
+                tasks = ["help"]
+                gradle-args = ["$gradleArg"]
+            }
+        """
+        def scenarios = loadScenarios(scenarioFile, settings, Mock(GradleBuildConfigurationReader))
+
+        when:
+        def problems = []
+        scenarios[0].visitProblems(settings, { problems << it })
+
+        then:
+        problems.any { it.contains("does not support dry run builds") }
+
+        where:
+        gradleArg << ["--dry-run", "-m"]
+    }
+
+    def "rejects heap dump profiler when invoked with --dry-run"() {
+        given:
+        def settings = settingsBuilder().setProfiler(new HeapDumpProfiler()).setDryRun(true).build()
+
+        scenarioFile << """
+            default {
+                tasks = ["help"]
+            }
+        """
+        def scenarios = loadScenarios(scenarioFile, settings, Mock(GradleBuildConfigurationReader))
+
+        when:
+        def problems = []
+        scenarios[0].visitProblems(settings, { problems << it })
+
+        then:
+        problems.any { it.contains("does not support dry run builds") }
+    }
+
+    def "allows heap dump profiler without dry run"() {
+        given:
+        def settings = settingsBuilder().setProfiler(new HeapDumpProfiler()).build()
+
+        scenarioFile << """
+            default {
+                tasks = ["help"]
+            }
+        """
+        def scenarios = loadScenarios(scenarioFile, settings, Mock(GradleBuildConfigurationReader))
+
+        when:
+        def problems = []
+        scenarios[0].visitProblems(settings, { problems << it })
+
+        then:
+        problems.empty
     }
 }
