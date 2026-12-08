@@ -21,6 +21,7 @@ public class IdeProcessController {
     private final IdeType ideType;
     private final Path ideInstallDir;
     private final IdeSandbox sandbox;
+    private final boolean headless;
     private final InvocationSettings invocationSettings;
     private final IdeGradleBuildConfiguration buildConfiguration;
 
@@ -30,12 +31,14 @@ public class IdeProcessController {
         IdeType ideType,
         Path ideInstallDir,
         IdeSandbox sandbox,
+        boolean headless,
         InvocationSettings invocationSettings,
         IdeGradleBuildConfiguration buildConfiguration
     ) {
         this.ideType = ideType;
         this.ideInstallDir = ideInstallDir;
         this.sandbox = sandbox;
+        this.headless = headless;
         this.invocationSettings = invocationSettings;
         this.buildConfiguration = buildConfiguration;
     }
@@ -77,7 +80,7 @@ public class IdeProcessController {
      */
     public IdeProcess maybeStartProcess() {
         if (!isProcessRunning()) {
-            process = new IdeProcess(ideType, ideInstallDir, sandbox, invocationSettings, buildConfiguration.getIdeJvmArgs(), buildConfiguration.getIdeaProperties());
+            process = new IdeProcess(ideType, ideInstallDir, sandbox, headless, invocationSettings, buildConfiguration.getIdeJvmArgs(), buildConfiguration.getIdeaProperties());
             process.getConnections().getAgentConnection().send(new IdeAgentConnectionParameters(buildConfiguration.getGradleHome()));
         }
         return process;
