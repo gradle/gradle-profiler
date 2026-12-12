@@ -44,6 +44,7 @@ dependencies {
         because("Avoid old version of commons-compress introduced by ant-compress")
     }
     implementation(libs.commons.io)
+    implementation("tools.profiler:jfr-converter:4.5")
     implementation(libs.jmc.flightrecorder)
     implementation(libs.dd.plist) {
         because("To extract launch details from Android Studio installation")

@@ -16,6 +16,7 @@ public class InvocationSettings {
     private final File projectDir;
     private final Profiler profiler;
     private final boolean generateDiffs;
+    private final String flameGraphFormat;
     private final boolean benchmark;
     private final boolean singleShot;
     private final boolean dryRun;
@@ -51,6 +52,7 @@ public class InvocationSettings {
         File projectDir,
         Profiler profiler,
         boolean generateDiffs,
+        String flameGraphFormat,
         boolean benchmark,
         boolean singleShot,
         File outputDir,
@@ -76,6 +78,7 @@ public class InvocationSettings {
         String scenarioGroup,
         File buildLog
     ) {
+        this.flameGraphFormat = flameGraphFormat;
         this.benchmark = benchmark;
         this.singleShot = singleShot;
         this.projectDir = projectDir;
@@ -124,6 +127,10 @@ public class InvocationSettings {
 
     public boolean isDumpScenarios() {
         return dumpScenarios;
+    }
+
+    public String getFlameGraphFormat() {
+        return flameGraphFormat;
     }
 
     public boolean isBenchmark() {
@@ -248,6 +255,7 @@ public class InvocationSettings {
             .setProjectDir(projectDir)
             .setProfiler(profiler)
             .setGenerateDiffs(generateDiffs)
+            .setFlameGraphFormat(flameGraphFormat)
             .setBenchmark(benchmark)
             .setSingleShot(singleShot)
             .setDryRun(dryRun)
@@ -308,6 +316,7 @@ public class InvocationSettings {
         private File projectDir;
         private Profiler profiler;
         private boolean generateDiffs;
+        private String flameGraphFormat = "svg";
         private boolean benchmark;
         private boolean singleShot;
         private boolean dryRun;
@@ -345,6 +354,11 @@ public class InvocationSettings {
 
         public InvocationSettingsBuilder setGenerateDiffs(boolean generateDiffs) {
             this.generateDiffs = generateDiffs;
+            return this;
+        }
+
+        public InvocationSettingsBuilder setFlameGraphFormat(String flameGraphFormat) {
+            this.flameGraphFormat = flameGraphFormat;
             return this;
         }
 
@@ -483,6 +497,7 @@ public class InvocationSettings {
                 projectDir,
                 profiler,
                 generateDiffs,
+                flameGraphFormat,
                 benchmark,
                 singleShot,
                 outputDir,
