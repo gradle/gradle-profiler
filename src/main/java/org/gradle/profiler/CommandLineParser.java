@@ -6,6 +6,7 @@ import joptsimple.OptionException;
 import joptsimple.OptionParser;
 import joptsimple.OptionSet;
 import joptsimple.OptionSpecBuilder;
+import joptsimple.ValueConversionException;
 import joptsimple.ValueConverter;
 import org.gradle.profiler.buildops.BuildOperationMeasurement;
 import org.gradle.profiler.buildops.BuildOperationMeasurementKind;
@@ -53,6 +54,32 @@ class CommandLineParser {
     }
 
     /**
+     * Accepts only {@code true} or {@code false}, unlike {@link Boolean#valueOf(String)}.
+     */
+    private static final class StrictBooleanValueConverter implements ValueConverter<Boolean> {
+        @Override
+        public Boolean convert(String value) {
+            if ("true".equalsIgnoreCase(value)) {
+                return true;
+            }
+            if ("false".equalsIgnoreCase(value)) {
+                return false;
+            }
+            throw new ValueConversionException("Expected true or false, but was '" + value + "'");
+        }
+
+        @Override
+        public Class<Boolean> valueType() {
+            return Boolean.class;
+        }
+
+        @Override
+        public String valuePattern() {
+            return "true|false";
+        }
+    }
+
+    /**
      * Returns null on parse failure.
      */
     @Nullable
@@ -76,6 +103,9 @@ class CommandLineParser {
         ArgumentAcceptingOptionSpec<File> studioInstallDirOption = parser.accepts("studio-install-dir", "The Android Studio installation to use").withRequiredArg().ofType(File.class);
         ArgumentAcceptingOptionSpec<File> studioSandboxDirOption = parser.accepts("studio-sandbox-dir", "The Android Studio sandbox dir to use").withRequiredArg().ofType(File.class);
         OptionSpecBuilder disableStudioSandbox = parser.accepts("no-studio-sandbox", "Marks that Android Studio should not use a sandbox");
+        ArgumentAcceptingOptionSpec<Boolean> ideHeadlessOption = parser.accepts("ide-headless", "Whether to run the IDE headless during IDE sync. Default is true, unless a system property changes it, see the README.")
+            .withRequiredArg()
+            .withValuesConvertedBy(new StrictBooleanValueConverter());
         ArgumentAcceptingOptionSpec<File> scenarioFileOption = parser.accepts("scenario-file", "Scenario definition file to use").withRequiredArg().ofType(File.class);
         ArgumentAcceptingOptionSpec<String> sysPropOption = parser.accepts("D", "Defines a system property").withRequiredArg();
         ArgumentAcceptingOptionSpec<File> outputDirOption = parser.accepts("output-dir", "Directory to write results to (default: new directory with 'profile-out' prefix)")
@@ -124,6 +154,13 @@ class CommandLineParser {
         OptionSet parsedOptions;
         try {
             parsedOptions = parser.parse(args);
+        } catch (OptionException e) {
+            return fail(parser, e.getMessage());
+        }
+
+        Boolean ideHeadless;
+        try {
+            ideHeadless = parsedOptions.valueOf(ideHeadlessOption);
         } catch (OptionException e) {
             return fail(parser, e.getMessage());
         }
@@ -182,6 +219,7 @@ class CommandLineParser {
             ideaInstallDirOption,
             ideaSandboxDirOption,
             disableIdeaSandbox,
+            ideHeadless,
             outputDir,
             "idea-sandbox"
         );
@@ -190,6 +228,7 @@ class CommandLineParser {
             studioInstallDirOption,
             studioSandboxDirOption,
             disableStudioSandbox,
+            ideHeadless,
             outputDir,
             "studio-sandbox"
         );
@@ -293,6 +332,7 @@ class CommandLineParser {
         ArgumentAcceptingOptionSpec<File> installDirOption,
         ArgumentAcceptingOptionSpec<File> sandboxDirOption,
         OptionSpecBuilder disableSandboxOption,
+        @Nullable Boolean headless,
         File outputDir,
         String defaultSandboxDirName
     ) {
@@ -303,7 +343,7 @@ class CommandLineParser {
         } else if (sandboxDir == null && installDir != null) {
             sandboxDir = new File(outputDir, defaultSandboxDirName);
         }
-        return new IdeConfiguration(installDir, sandboxDir);
+        return new IdeConfiguration(installDir, sandboxDir, headless);
     }
 
     private File toAbsoluteFileOrNull(@Nullable File file) {
