@@ -19,6 +19,7 @@ public class BuildUnderTestInvoker {
     private final GradleClient gradleClient;
     private final PidInstrumentation pidInstrumentation;
     private final BuildOperationInstrumentation buildOperationInstrumentation;
+    private final DaemonControl daemonControl;
     private final Map<String, Duration> previousGcTimes = new HashMap<>();
 
     BuildStepAction<GradleBuildInvocationResult> NO_OP = new BuildStepAction<GradleBuildInvocationResult>() {
@@ -33,12 +34,13 @@ public class BuildUnderTestInvoker {
         }
     };
 
-    public BuildUnderTestInvoker(List<String> jvmArgs, List<String> gradleArgs, GradleClient gradleClient, PidInstrumentation pidInstrumentation, BuildOperationInstrumentation buildOperationInstrumentation) {
+    public BuildUnderTestInvoker(List<String> jvmArgs, List<String> gradleArgs, GradleClient gradleClient, PidInstrumentation pidInstrumentation, BuildOperationInstrumentation buildOperationInstrumentation, DaemonControl daemonControl) {
         this.jvmArgs = jvmArgs;
         this.gradleArgs = gradleArgs;
         this.gradleClient = gradleClient;
         this.pidInstrumentation = pidInstrumentation;
         this.buildOperationInstrumentation = buildOperationInstrumentation;
+        this.daemonControl = daemonControl;
     }
 
     public BuildStepAction<GradleBuildInvocationResult> create(BuildAction action) {
@@ -73,6 +75,7 @@ public class BuildUnderTestInvoker {
 
             String pid = pidInstrumentation.getPidForLastBuild();
             Logging.detailed().printf("Used daemon with pid %s%n", pid);
+            daemonControl.buildProcessUsed(pid);
 
             Optional<Duration> garbageCollectionTime = buildOperationInstrumentation.getTotalGarbageCollectionTime()
                 .map(currentTotal -> {
@@ -120,6 +123,6 @@ public class BuildUnderTestInvoker {
     }
 
     private BuildUnderTestInvoker copy(List<String> jvmArgs, List<String> gradleArgs) {
-        return new BuildUnderTestInvoker(jvmArgs, gradleArgs, gradleClient, pidInstrumentation, buildOperationInstrumentation);
+        return new BuildUnderTestInvoker(jvmArgs, gradleArgs, gradleClient, pidInstrumentation, buildOperationInstrumentation, daemonControl);
     }
 }

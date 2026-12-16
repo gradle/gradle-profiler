@@ -381,7 +381,7 @@ Here is an example:
         system-properties {
             "key" = "value"
         }
-        cleanup-tasks = ["clean"]
+        cleanup-tasks = ["clean"] // tasks run before each warm-up and measured iteration
         run-using = tooling-api // value can be "cli" or "tooling-api"
         daemon = warm // value can be "warm", "cold", or "none"
         build-ops-trace = true // produce full Gradle build operations trace
@@ -468,6 +468,7 @@ This will run only the scenarios defined in the `smoke-tests` group (`assemble` 
 
 - `iterations`: Number of builds to actually measure
 - `warm-ups`: Number of warmups to perform before measurement
+- `cleanup-tasks`: Gradle tasks to run before each warm-up and measured iteration (rather than once at the start of the scenario). Cleanup tasks are not measured or profiled, and run between `CLEANUP`- and `BUILD`-scheduled mutators.
 - `jvm-args`: Sets or overrides the jvm arguments set by `org.gradle.jvmargs` in gradle.properties.
 - `build-ops-trace`: When set to `true`, produces a build operations trace:
   raw textual log `<scenario-name>-log.txt` and `<scenario-name>.perfetto.proto` [Perfetto](https://ui.perfetto.dev/) trace.

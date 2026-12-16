@@ -73,7 +73,7 @@ teamcity run start GradleProfiler_GradleProfilerPublishing --branch master --rev
 
 - The tag `v<version>` points at the merge commit from step 2.
 - The [GitHub release](https://github.com/gradle/gradle-profiler/releases) is published, is the latest, and has `gradle-profiler-<version>.zip` attached.
-- The artifacts are on [Maven Central](https://repo1.maven.org/maven2/org/gradle/profiler/gradle-profiler/), usually 10 to 30 minutes after the build.
+- The artifacts are on [Maven Central](https://repo.maven.apache.org/maven2/org/gradle/profiler/gradle-profiler/), usually 10 to 30 minutes after the build.
   The upload is published automatically; there is nothing to do in the Sonatype Central Portal.
 
 Helpful commands:
@@ -85,7 +85,7 @@ gh release list --limit 1
 # Expect isDraft false and the ZIP in the assets
 gh release view v<version> --json isDraft,assets --jq '{isDraft, assets: [.assets[].name]}'
 # Expect 200 when Maven Central has the version
-curl -s -o /dev/null -w '%{http_code}\n' https://repo1.maven.org/maven2/org/gradle/profiler/gradle-profiler/<version>/gradle-profiler-<version>.pom
+curl -s -o /dev/null -w '%{http_code}\n' https://repo.maven.apache.org/maven2/org/gradle/profiler/gradle-profiler/<version>/gradle-profiler-<version>.pom
 ```
 
 ### 5. Request SDKMAN publishing
