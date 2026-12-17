@@ -23,6 +23,8 @@ public class JfrProfiler extends InstrumentingProfiler {
     public void summarizeResultFile(File resultFile, Consumer<String> consumer) {
         if (resultFile.getName().endsWith(".jfr")) {
             consumer.accept("JFR recording: " + resultFile.getAbsolutePath());
+        } else if (resultFile.getName().endsWith("-flames.html") || resultFile.getName().endsWith("-icicles.html")) {
+            consumer.accept(resultFile.getAbsolutePath());
         } else if (resultFile.getName().endsWith(".jfr-flamegraphs")) {
             consumer.accept("JFR Flame Graphs: " + resultFile.getAbsolutePath());
         }
@@ -30,7 +32,7 @@ public class JfrProfiler extends InstrumentingProfiler {
 
     @Override
     public SnapshotCapturingProfilerController newSnapshottingController(ScenarioSettings settings) {
-        return new JFRControl(jfrArgs, settings.computeJfrProfilerOutputLocation());
+        return new JFRControl(jfrArgs, settings.computeJfrProfilerOutputLocation(), settings.getInvocationSettings().getFlameGraphFormat());
     }
 
     @Override

@@ -44,7 +44,7 @@ public class AsyncProfilerController implements InstrumentingProfiler.SnapshotCa
             DetailLevel.SIMPLIFIED, simplifiedFlamegraphSanitizer
         );
         this.stacksConverter = new JfrToStacksConverter(flameGraphSanitizers);
-        this.flameGraphGenerator = new FlameGraphGenerator();
+        this.flameGraphGenerator = new FlameGraphGenerator(scenarioSettings.getInvocationSettings().getFlameGraphFormat());
         this.outputType = AsyncProfilerOutputType.from(profilerConfig, scenarioSettings.getScenario());
         this.outputFile = outputType.outputFileFor(scenarioSettings);
     }

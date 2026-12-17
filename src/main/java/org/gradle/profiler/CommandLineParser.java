@@ -89,6 +89,8 @@ class CommandLineParser {
             .defaultsTo("jfr");
         ProfilerFactory.configureParser(parser);
         OptionSpecBuilder noDifferentialFlamegraphOption = parser.accepts("no-diffs", "Do not generate differential flame graphs");
+        ArgumentAcceptingOptionSpec<String> flameGraphFormatOption = parser.accepts("flamegraph-format", "Flame graph format (svg or html)")
+            .withRequiredArg().defaultsTo("svg");
         OptionSpecBuilder benchmarkOption = parser.accepts("benchmark", "Collect benchmark metrics");
         OptionSpecBuilder singleShotOption = parser.accepts("single-shot", "Run a single measured build with zero warm-ups (implies --cold-daemon, can be combined with --no-daemon)");
         ArgumentAcceptingOptionSpec<BuildOperationMeasurement> measuredBuildOps = parser.accepts(
@@ -148,6 +150,10 @@ class CommandLineParser {
         Profiler profiler = profilerFactory.createFromOptions(parsedOptions);
         boolean generateDiffs = !parsedOptions.has(noDifferentialFlamegraphOption) && hasProfiler && profiler.isCreatesStacksFiles();
         boolean singleShot = parsedOptions.has(singleShotOption);
+        String flameGraphFormat = parsedOptions.valueOf(flameGraphFormatOption);
+        if (!"svg".equals(flameGraphFormat) && !"html".equals(flameGraphFormat)) {
+            return fail(parser, "Expected svg or html for --flamegraph-format, got " + flameGraphFormat);
+        }
         boolean benchmark = parsedOptions.has(benchmarkOption);
         boolean dumpScenarios = parsedOptions.has(dumpScenariosOption);
         if (!benchmark && !hasProfiler && !dumpScenarios) {
@@ -234,6 +240,7 @@ class CommandLineParser {
             .setProjectDir(projectDir)
             .setProfiler(profiler)
             .setGenerateDiffs(generateDiffs)
+            .setFlameGraphFormat(flameGraphFormat)
             .setBenchmark(benchmark)
             .setSingleShot(singleShot)
             .setOutputDir(outputDir)
