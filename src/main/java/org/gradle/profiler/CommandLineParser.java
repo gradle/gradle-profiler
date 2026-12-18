@@ -89,6 +89,7 @@ class CommandLineParser {
             .defaultsTo("jfr");
         ProfilerFactory.configureParser(parser);
         OptionSpecBuilder noDifferentialFlamegraphOption = parser.accepts("no-diffs", "Do not generate differential flame graphs");
+        OptionSpecBuilder noFlamegraphOption = parser.accepts("no-flame-graphs", "Do not generate flame graphs or the stacks files they are made from (implies --no-diffs)");
         OptionSpecBuilder benchmarkOption = parser.accepts("benchmark", "Collect benchmark metrics");
         OptionSpecBuilder singleShotOption = parser.accepts("single-shot", "Run a single measured build with zero warm-ups (implies --cold-daemon, can be combined with --no-daemon)");
         ArgumentAcceptingOptionSpec<BuildOperationMeasurement> measuredBuildOps = parser.accepts(
@@ -146,7 +147,8 @@ class CommandLineParser {
             profilerFactory = ProfilerFactory.of(profilersList);
         }
         Profiler profiler = profilerFactory.createFromOptions(parsedOptions);
-        boolean generateDiffs = !parsedOptions.has(noDifferentialFlamegraphOption) && hasProfiler && profiler.isCreatesStacksFiles();
+        boolean generateFlameGraphs = !parsedOptions.has(noFlamegraphOption);
+        boolean generateDiffs = generateFlameGraphs && !parsedOptions.has(noDifferentialFlamegraphOption) && hasProfiler && profiler.isCreatesStacksFiles();
         boolean singleShot = parsedOptions.has(singleShotOption);
         boolean benchmark = parsedOptions.has(benchmarkOption);
         boolean dumpScenarios = parsedOptions.has(dumpScenariosOption);
@@ -233,6 +235,7 @@ class CommandLineParser {
         return new InvocationSettings.InvocationSettingsBuilder()
             .setProjectDir(projectDir)
             .setProfiler(profiler)
+            .setGenerateFlameGraphs(generateFlameGraphs)
             .setGenerateDiffs(generateDiffs)
             .setBenchmark(benchmark)
             .setSingleShot(singleShot)

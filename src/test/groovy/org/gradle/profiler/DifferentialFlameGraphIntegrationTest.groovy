@@ -138,4 +138,34 @@ class DifferentialFlameGraphIntegrationTest extends AbstractProfilerIntegrationT
         assertGraphsGeneratedForVersions(latestSupportedGradleVersion, minimalSupportedGradleVersion)
         assertNoDifferentialFlameGraphsGenerated()
     }
+
+    def "can disable generation of flame graphs with #profiler"() {
+        given:
+        instrumentedBuildScript()
+
+        when:
+        new Main().run("--project-dir", projectDir.absolutePath, "--output-dir", outputDir.absolutePath,
+            "--gradle-version", latestSupportedGradleVersion,
+            "--gradle-version", minimalSupportedGradleVersion,
+            "--no-flame-graphs",
+            "--iterations", "3",
+            "--profile", profiler,
+            "assemble")
+
+        then:
+        logFile.find("<daemon: true").size() == 12
+        logFile.find("<invocations: 3>").size() == 2
+
+        and:
+        [latestSupportedGradleVersion, minimalSupportedGradleVersion].each { version ->
+            assert new File(outputDir, "$version/$version$recordingSuffix").file
+        }
+        assertNoFlameGraphsGenerated()
+        assertNoDifferentialFlameGraphsGenerated()
+
+        where:
+        profiler         | recordingSuffix
+        "async-profiler" | ".stacks.txt"
+        "jfr"            | ".jfr"
+    }
 }
