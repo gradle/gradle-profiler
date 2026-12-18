@@ -223,7 +223,7 @@ Add the `--profile chrome-trace` option and open the result in Google Chrome in 
 
 The following command line options only apply when measuring Gradle builds:
 
-- `--gradle-user-home`: The Gradle user home. Defaults to `<project-dir>/gradle-user-home` to isolate performance tests from your other builds.
+- `--gradle-user-home`: The Gradle user home. Defaults to `<project-dir>/gradle-user-home` to isolate performance tests from your other builds. Gradle loads `gradle.properties` from both `<project-dir>` and `--gradle-user-home` (not `~/.gradle`, unless `--gradle-user-home ~/.gradle` is passed); see [Inheriting and overriding Gradle properties and JVM arguments](#inheriting-and-overriding-gradle-properties-and-jvm-arguments).
 - `--gradle-version <version>`: Specifies a Gradle version or installation to use to run the builds, overriding the default for the build. You can specify multiple versions by using this option once for each version.
 - `--no-daemon`: Uses the `gradle` command-line client with the `--no-daemon` option to run the builds. The default is to use the Gradle tooling API and Gradle daemon.
   The build runs in a single-use process forked by the client; `jvm-args`, `system-properties` and profiler JVM arguments apply to that process, not to the client.
@@ -469,10 +469,60 @@ This will run only the scenarios defined in the `smoke-tests` group (`assemble` 
 - `iterations`: Number of builds to actually measure
 - `warm-ups`: Number of warmups to perform before measurement
 - `cleanup-tasks`: Gradle tasks to run before each warm-up and measured iteration (rather than once at the start of the scenario). Cleanup tasks are not measured or profiled, and run between `CLEANUP`- and `BUILD`-scheduled mutators.
-- `jvm-args`: Sets or overrides the jvm arguments set by `org.gradle.jvmargs` in gradle.properties.
+- `jvm-args`: Appends JVM arguments after those inherited from `org.gradle.jvmargs` in `gradle.properties` and Gradle's default daemon JVM arguments (rather than replacing them). See [Inheriting and overriding Gradle properties and JVM arguments](#inheriting-and-overriding-gradle-properties-and-jvm-arguments).
 - `build-ops-trace`: When set to `true`, produces a build operations trace:
   raw textual log `<scenario-name>-log.txt` and `<scenario-name>.perfetto.proto` [Perfetto](https://ui.perfetto.dev/) trace.
   Note that the formats and contents are not stable and may change in the future without any notice.
+
+### Inheriting and overriding Gradle properties and JVM arguments
+
+#### `gradle.properties` inheritance
+
+Gradle Profiler invokes Gradle with `--gradle-user-home <dir>`, which defaults to `<project-dir>/gradle-user-home` to keep benchmarks isolated from `~/.gradle`.
+
+Standard Gradle property resolution applies:
+
+- Gradle reads **both** `<project-dir>/gradle.properties` and `<gradle-user-home>/gradle.properties`.
+- Properties from both files are inherited automatically, and any property key defined in `<gradle-user-home>/gradle.properties` takes precedence over the same key in `<project-dir>/gradle.properties`.
+- Your `~/.gradle/gradle.properties` is not read unless you explicitly pass `--gradle-user-home ~/.gradle`.
+- All non-JVM Gradle properties (such as `org.gradle.caching`, `org.gradle.parallel`, `org.gradle.configuration-cache`, `systemProp.*`, and custom project properties) are inherited automatically — you do not need to duplicate them in `gradle-args`.
+
+#### Scenario `gradle-args` and `system-properties`
+
+- `gradle-args` passes additional Gradle command-line options (such as `--parallel`, `--no-configuration-cache`, `-Pkey=value`, or `-D...`) on top of the inherited `gradle.properties`, overriding matching settings according to standard Gradle CLI precedence.
+- `system-properties` passes `-D<key>=<value>` to both the build JVM (after `jvm-args`) and Gradle (before `gradle-args`). Defining `system-properties` in a scenario **replaces** any `-D` flags passed on the `gradle-profiler` command line rather than merging with them; command-line `-D` flags are only used when `system-properties` is omitted from the scenario.
+
+#### Scenario `jvm-args` inheritance and overriding
+
+When inspecting the build, Gradle Profiler resolves the build's base JVM arguments from `org.gradle.jvmargs` (using `<gradle-user-home>/gradle.properties` if defined there, otherwise `<project-dir>/gradle.properties`, otherwise Gradle's defaults — following Gradle's standard whole-property precedence for `org.gradle.jvmargs`), together with Gradle's default daemon JVM arguments (such as `--add-opens=...` and `-Dfile.encoding=...`) and any `-D` system properties defined in that `org.gradle.jvmargs`.
+
+When running a scenario, `jvm-args` from the scenario file are **appended after** those inherited JVM arguments — they do **not** replace the list.
+
+For example, to benchmark a different heap size while keeping all other flags from `org.gradle.jvmargs`, specify only the flags you want to change:
+
+```hocon
+8g {
+    title = "8g heap size"
+    tasks = ["buildDebug"]
+    jvm-args = ["-Xmx8g", "-Xms8g"]
+}
+```
+
+You do not need to copy `-XX:+UseParallelGC`, `-XX:ReservedCodeCacheSize=...`, or other flags from `gradle.properties`.
+
+Because scenario `jvm-args` are appended to the inherited arguments, standard JVM flag precedence applies:
+
+- **Value flags** where the JVM honors the last occurrence (such as `-Xmx`, `-Xms`, `-XX:MaxMetaspaceSize=...`, `-XX:ReservedCodeCacheSize=...`, and `-Dkey=value`): the later flag from the scenario's `jvm-args` overrides the earlier flag from `gradle.properties`.
+- **Boolean flags** (`-XX:+Flag`): disable an inherited flag by appending its negated form (`-XX:-Flag`).
+- **Mutually exclusive flags** such as garbage collectors (for example, testing `-XX:+UseG1GC` when `gradle.properties` sets `-XX:+UseParallelGC`): HotSpot rejects specifying two collectors unless you also negate the inherited one (e.g. `jvm-args = ["-XX:-UseParallelGC", "-XX:+UseG1GC"]`), override `org.gradle.jvmargs` in `<gradle-user-home>/gradle.properties`, or remove it from `<project-dir>/gradle.properties`.
+
+#### Why benchmark reports show duplicate JVM arguments
+
+`benchmark.html` and `benchmark.json` record `JVM arguments` as the concatenation of the inherited build JVM arguments followed by the scenario's `jvm-args`, in the exact order passed to the JVM.
+
+Consequently, when a scenario overrides a flag from `gradle.properties` (for example, `-Xmx8g` in `gradle.properties` and `-Xmx16g` in the scenario), both flags appear in the report. The later entry (from the scenario's `jvm-args`) is the one that takes effect.
+
+By contrast, `Gradle arguments` in the report lists only the scenario's `gradle-args` (not properties inherited from `gradle.properties`).
 
 ### Profiling change handling
 
