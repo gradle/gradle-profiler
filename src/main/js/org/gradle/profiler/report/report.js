@@ -48,6 +48,10 @@ function measuredIterations(scenario) {
     return scenario.iterations.filter(iteration => iteration.phase === Phase.MEASURE);
 }
 
+function iterationKey(iteration) {
+    return iteration.phase + ":" + iteration.iteration;
+}
+
 class Operation {
     constructor(name, title, calculator) {
         this.name = name;
@@ -84,6 +88,12 @@ new Vue({
     computed: {
         multipleBuildToolsPresent: function() {
             return this.benchmarkResult.scenarios.map(scenario => scenario.definition.buildTool).unique().length > 1;
+        },
+        baselineIterations: function() {
+            // Scenarios can have different warm-up counts, so their array indices need not line up.
+            return new Map(this.baseline
+                ? this.baseline.iterations.map(iteration => [iterationKey(iteration), iteration.values])
+                : []);
         },
         chartData: function() {
             const sorted = this.options.sorted;
@@ -125,6 +135,10 @@ new Vue({
         }
     },
     methods: {
+        baselineValue: function(iteration, sample) {
+            const values = this.baselineIterations.get(iterationKey(iteration));
+            return values && values[sample.name];
+        },
         select: function(sample) {
             sample.selected = !sample.selected;
             this.updateData();
