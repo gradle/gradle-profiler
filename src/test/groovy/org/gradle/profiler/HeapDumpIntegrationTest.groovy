@@ -94,6 +94,30 @@ class HeapDumpIntegrationTest extends AbstractProfilerIntegrationTest {
         "no daemon"    | "--no-daemon"
     }
 
+    def "fails fast when profiling heap dump of dry run build"() {
+        given:
+        instrumentedBuildScript()
+        def scenarioFile = file("benchmark.conf")
+        scenarioFile.text = """
+            simple {
+                versions = "$latestSupportedGradleVersion"
+                tasks = "assemble"
+                gradle-args = ["--dry-run"]
+            }
+        """
+
+        when:
+        new Main().run("--project-dir", projectDir.absolutePath, "--output-dir", outputDir.absolutePath, "--scenario-file", scenarioFile.absolutePath, "--profile", "heap-dump")
+
+        then:
+        thrown(IllegalArgumentException)
+
+        and:
+        output.contains("Profiler heap-dump does not support dry run builds")
+        assertDoesNotHaveFile("heap-1.hprof")
+        assertDoesNotHaveFile("heap-1.jmap")
+    }
+
     private void assertHasFile(String partialName) {
         assert mkFile(partialName).file
     }
