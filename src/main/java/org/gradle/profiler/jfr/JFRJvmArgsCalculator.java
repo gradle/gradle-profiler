@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Locale;
 
 public class JFRJvmArgsCalculator implements JvmArgsCalculator {
+    private static final String BUILD_OPERATIONS_JFR_PROPERTY = "org.gradle.internal.operations.jfr";
+
     private final JFRArgs args;
     private final boolean profileOnStart;
     private final boolean captureOnExit;
@@ -34,6 +36,8 @@ public class JFRJvmArgsCalculator implements JvmArgsCalculator {
         jvmArgs.add("-XX:+FlightRecorder");
         jvmArgs.add("-XX:+UnlockDiagnosticVMOptions");
         jvmArgs.add("-XX:+DebugNonSafepoints");
+        // Gradle 9.7+ emits its build operations as JFR events, used to attribute samples to build operations
+        jvmArgs.add("-D" + BUILD_OPERATIONS_JFR_PROPERTY + "=true");
 
         StringBuilder flightRecorderOptions = new StringBuilder("-XX:FlightRecorderOptions=stackdepth=1024");
 

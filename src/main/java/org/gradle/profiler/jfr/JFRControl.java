@@ -50,6 +50,7 @@ public class JFRControl implements InstrumentingProfiler.SnapshotCapturingProfil
             throw new RuntimeException("No stacks have been captured by JFR. The profiled builds may have been too short to collect any samples.");
         }
         flameGraphGenerator.generateGraphs(jfrFile.getParentFile(), stackFiles);
+        JfrResultsReadme.write(jfrFile, outputBaseName, stackFiles);
         System.out.println("Wrote profiling data to " + jfrFile.getPath());
     }
 

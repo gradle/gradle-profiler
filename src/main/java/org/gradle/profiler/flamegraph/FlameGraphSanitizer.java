@@ -96,7 +96,7 @@ public class FlameGraphSanitizer {
                 String stackTrace = line.substring(0, endOfStack);
                 String invocationCount = line.substring(endOfStack + 1);
                 List<String> stackTraceElements = STACKTRACE_SPLITTER.splitToList(stackTrace);
-                List<String> sanitizedStackElements = sanitizeFunction.map(stackTraceElements);
+                List<String> sanitizedStackElements = sanitize(stackTraceElements);
                 if (!sanitizedStackElements.isEmpty()) {
                     sb.setLength(0);
                     STACKTRACE_JOINER.appendTo(sb, sanitizedStackElements);
@@ -109,6 +109,10 @@ public class FlameGraphSanitizer {
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    public List<String> sanitize(List<String> stack) {
+        return sanitizeFunction.map(stack);
     }
 
     public interface SanitizeFunction {
