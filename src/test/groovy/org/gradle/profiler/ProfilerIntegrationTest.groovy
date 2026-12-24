@@ -1462,6 +1462,46 @@ class ProfilerIntegrationTest extends AbstractProfilerIntegrationTest {
         noExceptionThrown()
     }
 
+    def "passes user GRADLE_OPTS to the Gradle client when using the `gradle` command"() {
+        given:
+        instrumentedBuildScript()
+        def scenarios = file("performance.scenario")
+        scenarios.text = """
+            buildTarget {
+                run-using = cli
+                tasks = ["assemble"]
+            }
+        """
+
+        when:
+        // The profiler must observe GRADLE_OPTS in a fresh JVM, since System.getenv() cannot be changed in-process.
+        def javaBinary = OperatingSystem.isWindows() ? "bin/java.exe" : "bin/java"
+        def profiler = new ProcessBuilder([
+            new File(System.getProperty("java.home"), javaBinary).absolutePath,
+            "-cp", System.getProperty("java.class.path"),
+            "org.gradle.profiler.Main",
+            "--project-dir", projectDir.absolutePath,
+            "--output-dir", outputDir.absolutePath,
+            "--gradle-version", latestSupportedGradleVersion,
+            "--benchmark",
+            "--scenario-file", scenarios.absolutePath,
+            "--warmups", "1",
+            "--iterations", "1",
+            "buildTarget"
+        ])
+        profiler.environment().put("GRADLE_OPTS", "-Xmx640m")
+        def process = profiler.redirectErrorStream(true).start()
+        process.in.eachLine { line -> println line }
+        assert process.waitFor() == 0
+
+        then:
+        // One line per CLI invocation: 1 warm-up + 1 measured build
+        def gradleOptsLines = logFile.find("GRADLE_OPTS: ")
+        gradleOptsLines.size() == 2
+        gradleOptsLines.every { it.contains("-Xmx640m") }
+        gradleOptsLines.every { it.contains("-XX:+HeapDumpOnOutOfMemoryError") }
+    }
+
     private benchmarkScenario(File scenarioFile) {
         benchmarkScenario(projectDir, scenarioFile)
     }
