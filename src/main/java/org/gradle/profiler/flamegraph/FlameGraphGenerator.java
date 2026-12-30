@@ -14,9 +14,45 @@ public class FlameGraphGenerator {
     public static final String FLAME_FILE_SUFFIX = "-flames.svg";
     public static final String ICICLE_FILE_SUFFIX = "-icicles.svg";
 
-    private final FlameGraphTool flameGraphTool = new FlameGraphTool();
+    private final FlameGraphTool flameGraphTool;
+
+    public FlameGraphGenerator(String format) {
+        flameGraphTool = "html".equals(format) ? null : new FlameGraphTool();
+    }
+
+    boolean rendersHtml() {
+        return flameGraphTool == null;
+    }
+
+    void generateHtml(File directory, String basename, File profile, File baseline) {
+        for (boolean reverse : Arrays.asList(false, true)) {
+            List<String> args = new ArrayList<>();
+            if (reverse) {
+                args.add("--reverse");
+            }
+            if (baseline != null) {
+                args.add("--diff");
+                args.add(baseline.getAbsolutePath());
+            }
+            args.add(profile.getAbsolutePath());
+            args.add(new File(directory, basename + (reverse ? "-icicles.html" : "-flames.html")).getAbsolutePath());
+            try {
+                one.convert.Main.main(args.toArray(new String[0]));
+            } catch (Exception e) {
+                throw new RuntimeException("Could not render flame graph for " + profile, e);
+            }
+        }
+    }
 
     public void generateGraphs(File flameGraphDirectory, List<Stacks> stackFiles) {
+        if (rendersHtml()) {
+            for (Stacks stacks : stackFiles) {
+                if (!stacks.isEmpty()) {
+                    generateHtml(flameGraphDirectory, stacks.getFileBaseName(), stacks.getFile(), null);
+                }
+            }
+            return;
+        }
         if (!flameGraphTool.checkInstallation()) {
             return;
         }
@@ -26,7 +62,7 @@ public class FlameGraphGenerator {
         }
     }
 
-    public void generateDifferentialGraphs(List<Stacks> stackFiles) {
+    void generateDifferentialGraphs(List<Stacks> stackFiles) {
         if (!flameGraphTool.checkInstallation()) {
             return;
         }

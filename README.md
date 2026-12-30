@@ -123,6 +123,8 @@ It also correctly handles native method calls, making it preferable to JFR on th
 
 You can use async profiler to profile a Gradle build using `--profile async-profiler`. By default, this will profile CPU usage, with some reasonable default settings. These settings can be configured using various command-line options, listed below.
 
+To generate interactive HTML flame graphs and icicle graphs, run `gradle-profiler --profile async-profiler --flamegraph-format html assemble`. The same option works with `--profile jfr`. The default format is `svg`.
+
 Alternatively, you can also use `--profile async-profiler-heap` to profile heap allocations, with some reasonable default settings.
 
 Or, you can also use `--profile async-profiler-wall` to profile wall allocations, with some reasonable default settings. On Linux this option will also profile cpu events.

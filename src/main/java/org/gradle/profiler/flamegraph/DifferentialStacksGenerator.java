@@ -29,7 +29,13 @@ import java.util.stream.Stream;
  */
 public class DifferentialStacksGenerator {
 
-    public List<Stacks> generateDifferentialStacks(File baseOutputDir) throws IOException {
+    private final FlameGraphGenerator renderer;
+
+    public DifferentialStacksGenerator(FlameGraphGenerator renderer) {
+        this.renderer = renderer;
+    }
+
+    public void generateGraphs(File baseOutputDir) throws IOException {
         List<Stacks> stacks = new ArrayList<>();
         try (Stream<Path> list = Files.list(baseOutputDir.toPath())) {
             List<Path> experiments = list
@@ -54,7 +60,9 @@ public class DifferentialStacksGenerator {
                     }
                 }));
         }
-        return stacks;
+        if (!renderer.rendersHtml()) {
+            renderer.generateDifferentialGraphs(stacks);
+        }
     }
 
     private Stacks generateDiff(File versionUnderTest, File baseline, final EventType type, final DetailLevel level, final boolean negate) {
@@ -67,6 +75,12 @@ public class DifferentialStacksGenerator {
             final String diffBaseName = underTestBasename + "-vs-" + differentNamePart + Stacks.postFixFor(type, level) + "-" + (negate ? "forward-" : "backward-") + "diff";
             File diff = new File(underTestStacks.getParentFile(), "diffs/" + diffBaseName + Stacks.STACKS_FILE_SUFFIX);
             diff.getParentFile().mkdirs();
+            if (renderer.rendersHtml()) {
+                File current = negate ? baselineStacks : underTestStacks;
+                File base = negate ? underTestStacks : baselineStacks;
+                renderer.generateHtml(diff.getParentFile(), diffBaseName, current, base);
+                return null;
+            }
             if (negate) {
                 generateDiff(underTestStacks, baselineStacks, diff);
             } else {

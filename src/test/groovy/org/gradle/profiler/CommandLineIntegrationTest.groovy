@@ -52,6 +52,8 @@ Option                                   Description
 --dry-run                                Verify configuration
 --dump-scenarios                         Dump resolved config for scenario(s)
                                            without running
+--flamegraph-format <String>             Flame graph format (svg or html)
+                                           (default: svg)
 --gradle-user-home <File>                The Gradle user home to use (default:
                                            gradle-user-home)
 --gradle-version <String>                Gradle version, distribution or

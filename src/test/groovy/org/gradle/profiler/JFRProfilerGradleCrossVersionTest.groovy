@@ -9,6 +9,36 @@ class JFRProfilerGradleCrossVersionTest extends AbstractGradleCrossVersionTest {
         defaultWarmupsAndIterations()
     }
 
+    def "renders HTML flame and icicle graphs"() {
+        given:
+        instrumentedBuildScript()
+        buildFile << """
+            def deadline = System.nanoTime() + 300_000_000L
+            while (System.nanoTime() < deadline) {
+                Math.sqrt(System.nanoTime())
+            }
+        """
+
+        when:
+        run(["--gradle-version", gradleVersion, "--profile", "jfr", "--flamegraph-format", "html", "assemble"])
+
+        then:
+        ["raw", "simplified"].each { detail ->
+            ["flames", "icicles"].each { view ->
+                def graph = new File(outputDir, "${gradleVersion}-cpu-${detail}-${view}.html")
+                def html = graph.text
+                assert html.contains("function search(")
+                assert html.contains("let inverted = ${view == 'icicles'}")
+                def stacks = new File(projectDir, "${detail}-${view}.collapsed")
+                one.convert.Main.main([graph.absolutePath, stacks.absolutePath] as String[])
+                assert stacks.text =~ / [1-9][0-9]*$/
+                if (detail == "simplified") {
+                    assert stacks.text.contains("Gradle infrastructure")
+                }
+            }
+        }
+    }
+
     def "can profile using JFR, tooling API and warm daemon"() {
         given:
         instrumentedBuildScript()

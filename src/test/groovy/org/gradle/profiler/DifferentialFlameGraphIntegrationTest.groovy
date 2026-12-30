@@ -1,6 +1,8 @@
 package org.gradle.profiler
 
 import org.gradle.api.JavaVersion
+import org.gradle.profiler.flamegraph.DifferentialStacksGenerator
+import org.gradle.profiler.flamegraph.FlameGraphGenerator
 import org.gradle.profiler.fixtures.AbstractProfilerIntegrationTest
 import spock.lang.Requires
 
@@ -9,6 +11,34 @@ import spock.lang.Requires
 @Requires({ !OperatingSystem.isMacOS() || JavaVersion.current() < JavaVersion.VERSION_21 })
 @Requires({ it.instance.isCurrentJvmSupportsMultipleGradleVersions() })
 class DifferentialFlameGraphIntegrationTest extends AbstractProfilerIntegrationTest implements FlameGraphFixture {
+
+    def "rejects unknown flame graph format during parsing"() {
+        when:
+        new CommandLineParser().parseSettings(["--profile", "jfr", "--flamegraph-format", "pdf"] as String[])
+
+        then:
+        thrown(CommandLineParser.SettingsNotAvailableException)
+    }
+
+    def "HTML comparisons show the stacks for each direction"() {
+        given:
+        ["first", "second"].each { name ->
+            def directory = new File(outputDir, name)
+            directory.mkdirs()
+            new File(directory, "${name}-cpu-simplified-stacks.txt").text = "root;${name}Only 10\n"
+        }
+        def renderer = new FlameGraphGenerator("html")
+
+        when:
+        new DifferentialStacksGenerator(renderer).generateGraphs(outputDir)
+
+        then:
+        ["flames", "icicles"].each { view ->
+            def prefix = "first/diffs/first-vs-second-cpu-simplified-"
+            assert new File(outputDir, "${prefix}forward-diff-${view}.html").text.contains("secondOnly")
+            assert new File(outputDir, "${prefix}backward-diff-${view}.html").text.contains("firstOnly")
+        }
+    }
 
     @Override
     def instrumentedBuildScript() {
@@ -125,7 +155,7 @@ class DifferentialFlameGraphIntegrationTest extends AbstractProfilerIntegrationT
         new Main().run("--project-dir", projectDir.absolutePath, "--output-dir", outputDir.absolutePath,
             "--gradle-version", latestSupportedGradleVersion,
             "--gradle-version", minimalSupportedGradleVersion,
-            "--no-diffs",
+            "--no-diffs", "--flamegraph-format", "svg",
             "--iterations", "3",
             "--profile", "async-profiler",
             "assemble")

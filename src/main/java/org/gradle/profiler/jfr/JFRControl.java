@@ -19,10 +19,11 @@ public class JFRControl implements InstrumentingProfiler.SnapshotCapturingProfil
         put(DetailLevel.SIMPLIFIED, FlameGraphSanitizer.simplified());
     }});
 
-    private final FlameGraphGenerator flameGraphGenerator = new FlameGraphGenerator();
+    private final FlameGraphGenerator flameGraphGenerator;
     private int counter;
 
-    public JFRControl(JFRArgs args, File jfrFile) {
+    public JFRControl(JFRArgs args, File jfrFile, String flameGraphFormat) {
+        this.flameGraphGenerator = new FlameGraphGenerator(flameGraphFormat);
         this.jcmd = new JcmdRunner();
         this.jfrArgs = args;
         this.jfrFile = jfrFile;
