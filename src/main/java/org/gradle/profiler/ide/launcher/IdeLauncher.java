@@ -67,6 +67,9 @@ public class IdeLauncher {
         System.out.println();
         Logging.startOperation("Starting " + ideType.getDisplayName() + " at " + ideInstallDir);
         System.out.println("* Start command: " + startCommand);
+        System.out.println(headlessCommand.isEmpty()
+            ? "* Mode: windowed (use --ide-headless true to run headless)"
+            : "* Mode: headless (use --ide-headless false to show the IDE window)");
         System.out.println("* Additional JVM args:");
         additionalJvmArgs.forEach(arg -> System.out.println("  " + arg));
         System.out.println("* Additional JVM args can be found at: " + ideSandbox.getScenarioOptionsDir().resolve("idea.vmoptions"));

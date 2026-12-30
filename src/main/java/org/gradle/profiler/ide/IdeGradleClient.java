@@ -15,6 +15,7 @@ import org.gradle.profiler.ide.tools.IdePluginInstaller;
 import org.gradle.profiler.ide.tools.IdeSandboxCreator;
 import org.gradle.profiler.ide.tools.IdeSandboxCreator.IdeSandbox;
 
+import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -67,7 +68,13 @@ public class IdeGradleClient implements GradleClient {
         Path idePlugin = GradleInstrumentation.unpackPlugin("ide-plugin").toPath();
         this.idePluginInstaller = new IdePluginInstaller(sandbox.getPluginsDir());
         idePluginInstaller.installPlugin(Arrays.asList(idePlugin, protocolJar));
-        this.processController = new IdeProcessController(ideType, ideInstallDir, sandbox, invocationSettings, buildConfiguration);
+        boolean profilerJvmHeadless = GraphicsEnvironment.isHeadless();
+        String windowRequestIgnored = ideConfiguration.windowRequestIgnoredWarning(ideType, profilerJvmHeadless);
+        if (windowRequestIgnored != null) {
+            System.err.println(windowRequestIgnored);
+        }
+        boolean headless = ideConfiguration.isHeadless(profilerJvmHeadless);
+        this.processController = new IdeProcessController(ideType, ideInstallDir, sandbox, headless, invocationSettings, buildConfiguration);
         this.executor = Executors.newSingleThreadExecutor();
     }
 

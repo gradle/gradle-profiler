@@ -94,6 +94,7 @@ abstract class AbstractIdeSyncIntegrationTest extends AbstractProfilerIntegratio
         logFile.find("and it SUCCEEDED").size() == 5
         logFile.find("* Cleaning $ideDisplayName cache, this will require a restart...").size() == 0
         logFile.find("* Starting $ideDisplayName").size() == 1
+        logFile.find("* Mode: headless").size() == 1
 
         and:
         resultFile.lines[3] == "value,total execution time,Gradle total execution time,IDE execution time"
@@ -176,7 +177,7 @@ abstract class AbstractIdeSyncIntegrationTest extends AbstractProfilerIntegratio
         // We have to install plugin so also the first process is run in the headless mode.
         // We install plugin directory to a different "plugins-2" directory for first process otherwise cleaning plugin directory at start of second process fails on Windows.
         IdeSandboxCreator.IdeSandbox sandbox = IdeSandboxCreator.createSandbox(sandboxDir.toPath(), "plugins-2")
-        IdeLauncher launcher = new IdeLauncherProvider(ideType(), ideHome.toPath(), sandbox, [], []).get()
+        IdeLauncher launcher = new IdeLauncherProvider(ideType(), ideHome.toPath(), sandbox, [], [], true).get()
         IdePluginInstaller pluginInstaller = new IdePluginInstaller(sandbox.getPluginsDir())
         // We have to install plugin, since a plugin contains headless starter and it makes it run headless on CI
         pluginInstaller.installPlugin(Collections.singletonList(GradleInstrumentation.unpackPlugin("ide-plugin").toPath()))
@@ -209,7 +210,7 @@ abstract class AbstractIdeSyncIntegrationTest extends AbstractProfilerIntegratio
         // since if the IDE writes to same project at the same time, it can fail
         File otherProjectDir = tmpDir.createDir('project2')
         IdeSandboxCreator.IdeSandbox sandbox = IdeSandboxCreator.createSandbox(sandboxDir1.toPath())
-        IdeLauncher launcher = new IdeLauncherProvider(ideType(), ideHome.toPath(), sandbox, [], []).get()
+        IdeLauncher launcher = new IdeLauncherProvider(ideType(), ideHome.toPath(), sandbox, [], [], true).get()
         // We have to install plugin, since a plugin contains headless starter and it makes it run headless on CI
         IdePluginInstaller pluginInstaller = new IdePluginInstaller(sandbox.getPluginsDir())
         pluginInstaller.installPlugin(Collections.singletonList(GradleInstrumentation.unpackPlugin("ide-plugin").toPath()))

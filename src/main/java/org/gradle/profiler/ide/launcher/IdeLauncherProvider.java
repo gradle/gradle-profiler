@@ -5,7 +5,6 @@ import org.gradle.profiler.instrument.GradleInstrumentation;
 import org.gradle.profiler.ide.IdeType;
 import org.gradle.profiler.ide.tools.IdeSandboxCreator.IdeSandbox;
 
-import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -16,13 +15,12 @@ import java.util.Map;
 
 public class IdeLauncherProvider {
 
-    private static final boolean SHOULD_RUN_HEADLESS = Boolean.getBoolean("ide.tests.headless") || GraphicsEnvironment.isHeadless();
-
     private final IdeType ideType;
     private final Path ideInstallDir;
     private final IdeSandbox ideSandbox;
     private final List<String> ideJvmArgs;
     private final List<String> ideaProperties;
+    private final boolean headless;
     private boolean enablePluginParameters;
     private int pluginPort;
     private boolean enableAgentParameters;
@@ -34,13 +32,15 @@ public class IdeLauncherProvider {
         Path ideInstallDir,
         IdeSandbox ideSandbox,
         List<String> ideJvmArgs,
-        List<String> ideaProperties
+        List<String> ideaProperties,
+        boolean headless
     ) {
         this.ideType = ideType;
         this.ideInstallDir = ideInstallDir;
         this.ideSandbox = ideSandbox;
         this.ideJvmArgs = ideJvmArgs;
         this.ideaProperties = ideaProperties;
+        this.headless = headless;
     }
 
     public IdeLauncherProvider withPluginParameters(int startDetectorPort, int pluginPort) {
@@ -60,7 +60,7 @@ public class IdeLauncherProvider {
         Path startCommand = getStartCommand(ideType, ideInstallDir);
         List<String> additionalJvmArgs = getAdditionalJvmArgs();
 
-        String headlessCommand = SHOULD_RUN_HEADLESS ? "headless-starter" : "";
+        String headlessCommand = headless ? "headless-starter" : "";
 
         return new IdeLauncher(ideType, startCommand, headlessCommand, ideInstallDir, additionalJvmArgs, ideSandbox, ideaProperties);
     }
@@ -93,7 +93,7 @@ public class IdeLauncherProvider {
         // Used so wrapper init script is not run by IDE.
         // We anyway override installation in the org.gradle.profiler.ide.instrumented.Interceptor.
         systemProperties.put("idea.gradle.distributionType", "BUNDLED");
-        if (SHOULD_RUN_HEADLESS) {
+        if (headless) {
             systemProperties.put("java.awt.headless", "true");
         }
         systemProperties.put("external.system.auto.import.disabled", "true");

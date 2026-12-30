@@ -239,7 +239,7 @@ The following command line options only apply when measuring Gradle builds:
 - `--measure-gc`: Measure the garbage collection time. Only supported for Gradle 6.1 and later.
 - `--measure-local-build-cache`: Measure the size of the local build cache.
 - `-D<key>=<value>`: Defines a system property when running the build, overriding the default for the build.
-- `--idea-install-dir`, `--idea-sandbox-dir`, `--no-idea-sandbox`, `--studio-install-dir`, `--studio-sandbox-dir`, `--no-studio-sandbox`: IDE-sync-related options — see [IDE sync support](#ide-sync-support).
+- `--idea-install-dir`, `--idea-sandbox-dir`, `--no-idea-sandbox`, `--studio-install-dir`, `--studio-sandbox-dir`, `--no-studio-sandbox`, `--ide-headless`: IDE-sync-related options — see [IDE sync support](#ide-sync-support).
 - `--no-diffs`: Do not generate differential flame graphs.
 
 ## JVM requirements and options
@@ -316,6 +316,46 @@ On macOS, it is the app directory, e.g. `~/Applications/Android Studio.app`.
 - `--studio-sandbox-dir`: The Android Studio sandbox directory.
 By default, this is set to `<output-dir>/studio-sandbox`.
 - `--no-studio-sandbox`: Do not use the Android Studio sandbox; instead use the default IDE folders for the IDE data.
+- `--ide-headless <true|false>`: Whether to run the IDE headless, without a window. See [Headless mode](#headless-mode).
+
+### Headless mode
+
+In headless mode, the IDE runs without a window.
+The IDE runs headless by default, for these reasons:
+
+- Sync scenarios run the same way on a desktop, on CI and in containers without a display.
+- A windowed IDE can stop at a first-run dialog, for example a dialog about a new UI theme, and wait until a person closes it.
+
+Use `--ide-headless false` to see the IDE while it syncs, for example when you debug a scenario.
+To keep first-run dialogs from coming back, give a sandbox directory with `--idea-sandbox-dir` or `--studio-sandbox-dir`, close the dialogs once, and use the same directory again.
+
+The mode is selected in this order:
+
+1. `--ide-headless true` or `--ide-headless false`, when given. The option always takes one of these two values.
+2. Otherwise, the `ide.tests.headless` system property on the Gradle Profiler JVM, when set.
+Only the value `true` gives headless; any other value, also an empty one, gives a window.
+3. Otherwise, headless.
+
+Set the system property through `GRADLE_PROFILER_OPTS`, as for other [Gradle Profiler JVM options](#configuring-jvm-running-gradle-profiler-itself):
+
+```
+GRADLE_PROFILER_OPTS="-Dide.tests.headless=false" gradle-profiler --benchmark --scenario-file sync.scenarios my-sync-scenario
+```
+
+Do not give it as `-Dide.tests.headless=…` on the command line: a `-D` option on the command line sets a system property of the measured build, not of Gradle Profiler.
+
+The IDE starts as a child process of Gradle Profiler, with the same environment.
+So when the Gradle Profiler JVM is headless, the IDE also runs headless, and a request for a window is ignored with a warning.
+The Gradle Profiler JVM is headless in these cases:
+
+- When no display is available: on Linux and other Unix systems, when `DISPLAY` is not set; on macOS with Java 17 or later, when there is no desktop session, for example over SSH. A window is then not possible.
+- On any system, when `java.awt.headless=true` is set on the Gradle Profiler JVM, for example through `GRADLE_PROFILER_OPTS`. This is taken as a request for headless mode, even when a display is available.
+
+A missing desktop session is not detected on macOS with Java older than 17, and possibly not on Windows.
+Use headless mode in such sessions.
+
+The mode of each IDE start is logged as `* Mode: headless` or `* Mode: windowed`.
+Headless and windowed syncs can take different amounts of time, so compare benchmark results only between runs in the same mode.
 
 ### Scenario file blocks
 

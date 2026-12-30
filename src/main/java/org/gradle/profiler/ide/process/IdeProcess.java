@@ -26,11 +26,11 @@ public class IdeProcess implements Closeable {
     private final IdeConnections connections;
     private final RunHandle process;
 
-    public IdeProcess(IdeType ideType, Path ideInstallDir, IdeSandbox sandbox, InvocationSettings invocationSettings, List<String> ideJvmArgs, List<String> ideaProperties) {
+    public IdeProcess(IdeType ideType, Path ideInstallDir, IdeSandbox sandbox, boolean headless, InvocationSettings invocationSettings, List<String> ideJvmArgs, List<String> ideaProperties) {
         Server ideStartDetectorServer = new Server("start-detector");
         this.idePluginServer = new Server("plugin");
         this.ideAgentServer = new Server("agent");
-        IdeLauncher ideLauncher = new IdeLauncherProvider(ideType, ideInstallDir, sandbox, ideJvmArgs, ideaProperties)
+        IdeLauncher ideLauncher = new IdeLauncherProvider(ideType, ideInstallDir, sandbox, ideJvmArgs, ideaProperties, headless)
             .withPluginParameters(ideStartDetectorServer.getPort(), idePluginServer.getPort())
             .withAgentParameters(ideAgentServer.getPort())
             .get();

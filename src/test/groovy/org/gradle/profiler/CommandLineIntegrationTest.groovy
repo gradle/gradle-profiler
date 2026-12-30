@@ -58,6 +58,10 @@ Option                                   Description
                                            installation to use to run build
 --group <String>                         Run scenarios from a group
 -h, --help                               Show this usage information
+--ide-headless <true|false>              Whether to run the IDE headless during
+                                           IDE sync. Default is true, unless a
+                                           system property changes it, see the
+                                           README.
 --idea-install-dir <File>                The IntelliJ IDEA installation to use
 --idea-sandbox-dir <File>                The IntelliJ IDEA sandbox dir to use
 --iterations <Integer>                   Number of builds to run for each
