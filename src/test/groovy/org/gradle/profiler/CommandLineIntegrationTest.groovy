@@ -105,6 +105,9 @@ Option                                   Description
 --no-daemon                              Do not use the Gradle daemon
 --no-diffs                               Do not generate differential flame
                                            graphs
+--no-flame-graphs                        Do not generate flame graphs or the
+                                           stacks files they are made from
+                                           (implies --no-diffs)
 --no-idea-sandbox                        Marks that IntelliJ IDEA should not
                                            use a sandbox
 --no-studio-sandbox                      Marks that Android Studio should not

@@ -133,6 +133,13 @@ public class AsyncProfilerController implements InstrumentingProfiler.SnapshotCa
 
     @Override
     public void stopSession() {
+        if (!scenarioSettings.getInvocationSettings().isGenerateFlameGraphs()) {
+            if (outputType != AsyncProfilerOutputType.JFR) {
+                // Cheap for a stacks or HTML file; a JFR recording would have to be parsed
+                validateStacks();
+            }
+            return;
+        }
         List<Stacks> stacks = generateStacks(scenarioSettings.getProfilerOutputBaseDir(), scenarioSettings.getProfilerOutputBaseName());
         flameGraphGenerator.generateGraphs(scenarioSettings.getProfilerOutputBaseDir(), stacks);
     }

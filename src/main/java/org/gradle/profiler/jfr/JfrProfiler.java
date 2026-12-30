@@ -30,7 +30,7 @@ public class JfrProfiler extends InstrumentingProfiler {
 
     @Override
     public SnapshotCapturingProfilerController newSnapshottingController(ScenarioSettings settings) {
-        return new JFRControl(jfrArgs, settings.computeJfrProfilerOutputLocation());
+        return new JFRControl(jfrArgs, settings.computeJfrProfilerOutputLocation(), settings.getInvocationSettings().isGenerateFlameGraphs());
     }
 
     @Override

@@ -1,6 +1,7 @@
 package org.gradle.profiler
 
 import groovy.transform.SelfType
+import org.gradle.profiler.flamegraph.Stacks
 import org.gradle.profiler.fixtures.AbstractBaseProfilerIntegrationTest
 
 @SelfType(AbstractBaseProfilerIntegrationTest)
@@ -57,6 +58,16 @@ trait FlameGraphFixture {
                 }
             }
         }
+    }
+
+    void assertNoFlameGraphsGenerated() {
+        def generated = []
+        outputDir.eachFileRecurse { file ->
+            if (file.name.endsWith("-flames.svg") || file.name.endsWith("-icicles.svg") || file.name.endsWith(Stacks.STACKS_FILE_SUFFIX)) {
+                generated << file
+            }
+        }
+        assert generated.empty
     }
 
     void assertNoDifferentialFlameGraphsGenerated() {

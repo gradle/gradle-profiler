@@ -15,6 +15,7 @@ import java.util.UUID;
 public class InvocationSettings {
     private final File projectDir;
     private final Profiler profiler;
+    private final boolean generateFlameGraphs;
     private final boolean generateDiffs;
     private final boolean benchmark;
     private final boolean singleShot;
@@ -50,6 +51,7 @@ public class InvocationSettings {
     private InvocationSettings(
         File projectDir,
         Profiler profiler,
+        boolean generateFlameGraphs,
         boolean generateDiffs,
         boolean benchmark,
         boolean singleShot,
@@ -80,6 +82,7 @@ public class InvocationSettings {
         this.singleShot = singleShot;
         this.projectDir = projectDir;
         this.profiler = profiler;
+        this.generateFlameGraphs = generateFlameGraphs;
         this.generateDiffs = generateDiffs;
         this.outputDir = outputDir;
         this.invoker = invoker;
@@ -152,6 +155,13 @@ public class InvocationSettings {
 
     public Profiler getProfiler() {
         return profiler;
+    }
+
+    /**
+     * Whether profilers that record stacks (JFR, async-profiler) should turn them into stacks files and flame graphs.
+     */
+    public boolean isGenerateFlameGraphs() {
+        return generateFlameGraphs;
     }
 
     public boolean isGenerateDiffs() {
@@ -247,6 +257,7 @@ public class InvocationSettings {
         return new InvocationSettings.InvocationSettingsBuilder()
             .setProjectDir(projectDir)
             .setProfiler(profiler)
+            .setGenerateFlameGraphs(generateFlameGraphs)
             .setGenerateDiffs(generateDiffs)
             .setBenchmark(benchmark)
             .setSingleShot(singleShot)
@@ -307,6 +318,7 @@ public class InvocationSettings {
     public static final class InvocationSettingsBuilder {
         private File projectDir;
         private Profiler profiler;
+        private boolean generateFlameGraphs = true;
         private boolean generateDiffs;
         private boolean benchmark;
         private boolean singleShot;
@@ -340,6 +352,11 @@ public class InvocationSettings {
 
         public InvocationSettingsBuilder setProfiler(Profiler profiler) {
             this.profiler = profiler;
+            return this;
+        }
+
+        public InvocationSettingsBuilder setGenerateFlameGraphs(boolean generateFlameGraphs) {
+            this.generateFlameGraphs = generateFlameGraphs;
             return this;
         }
 
@@ -482,6 +499,7 @@ public class InvocationSettings {
             return new InvocationSettings(
                 projectDir,
                 profiler,
+                generateFlameGraphs,
                 generateDiffs,
                 benchmark,
                 singleShot,

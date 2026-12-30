@@ -14,6 +14,7 @@ public class JFRControl implements InstrumentingProfiler.SnapshotCapturingProfil
     private final JcmdRunner jcmd;
     private final JFRArgs jfrArgs;
     private final File jfrFile;
+    private final boolean generateFlameGraphs;
     private final JfrToStacksConverter stacksConverter = new JfrToStacksConverter(new LinkedHashMap<DetailLevel, FlameGraphSanitizer>() {{
         put(DetailLevel.RAW, FlameGraphSanitizer.raw());
         put(DetailLevel.SIMPLIFIED, FlameGraphSanitizer.simplified());
@@ -22,10 +23,11 @@ public class JFRControl implements InstrumentingProfiler.SnapshotCapturingProfil
     private final FlameGraphGenerator flameGraphGenerator = new FlameGraphGenerator();
     private int counter;
 
-    public JFRControl(JFRArgs args, File jfrFile) {
+    public JFRControl(JFRArgs args, File jfrFile, boolean generateFlameGraphs) {
         this.jcmd = new JcmdRunner();
         this.jfrArgs = args;
         this.jfrFile = jfrFile;
+        this.generateFlameGraphs = generateFlameGraphs;
     }
 
     @Override
@@ -43,6 +45,13 @@ public class JFRControl implements InstrumentingProfiler.SnapshotCapturingProfil
 
     @Override
     public void stopSession() {
+        if (generateFlameGraphs) {
+            generateFlameGraphs();
+        }
+        System.out.println("Wrote profiling data to " + jfrFile.getPath());
+    }
+
+    private void generateFlameGraphs() {
         String jfrFileName = jfrFile.getName();
         String outputBaseName = jfrFileName.substring(0, jfrFileName.length() - 4);
         List<Stacks> stackFiles = stacksConverter.generateStacks(jfrFile, outputBaseName);
@@ -50,7 +59,6 @@ public class JFRControl implements InstrumentingProfiler.SnapshotCapturingProfil
             throw new RuntimeException("No stacks have been captured by JFR. The profiled builds may have been too short to collect any samples.");
         }
         flameGraphGenerator.generateGraphs(jfrFile.getParentFile(), stackFiles);
-        System.out.println("Wrote profiling data to " + jfrFile.getPath());
     }
 
     public String getName() {

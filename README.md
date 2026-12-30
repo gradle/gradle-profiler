@@ -107,6 +107,7 @@ Once complete, the results are available under `profile-out/`.
 
 If you use Async profiler or JFR for profiling, Gradle profiler will also create flame graphs for each scenario.
 If you profile multiple scenarios or multiple versions, then Gradle profiler will create differential flame graphs as well.
+Use `--no-flame-graphs` if you only need the recording.
 
 ### Gradle build scans
 
@@ -241,6 +242,8 @@ The following command line options only apply when measuring Gradle builds:
 - `-D<key>=<value>`: Defines a system property when running the build, overriding the default for the build.
 - `--idea-install-dir`, `--idea-sandbox-dir`, `--no-idea-sandbox`, `--studio-install-dir`, `--studio-sandbox-dir`, `--no-studio-sandbox`: IDE-sync-related options — see [IDE sync support](#ide-sync-support).
 - `--no-diffs`: Do not generate differential flame graphs.
+- `--no-flame-graphs`: Do not generate flame graphs, or the stacks files they are made from, for JFR and async-profiler; the recording itself is kept. Implies `--no-diffs`.
+  For long or allocation-heavy recordings, generating flame graphs can take a long time and several gigabytes of memory, and it happens while the profiled build's daemon is still running.
 
 ## JVM requirements and options
 
