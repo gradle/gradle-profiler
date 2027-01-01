@@ -24,6 +24,7 @@ public class HtmlGenerator extends AbstractGenerator {
             @Override
             public boolean processLine(String line) throws IOException {
                 if (line.equals(SCRIPT_PLACEHOLDER)) {
+                    writer.write("window.percentiles = " + settings.getPercentiles() + ";\n");
                     Resources.asCharSource(Resources.getResource(HtmlGenerator.class, "report.js"), StandardCharsets.UTF_8).copyTo(writer);
                 } else if (line.equals(JSON_PLACEHOLDER)) {
                     new JsonResultWriter(true).write(

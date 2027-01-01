@@ -89,6 +89,8 @@ class CommandLineParser {
             .defaultsTo("jfr");
         ProfilerFactory.configureParser(parser);
         OptionSpecBuilder noDifferentialFlamegraphOption = parser.accepts("no-diffs", "Do not generate differential flame graphs");
+        ArgumentAcceptingOptionSpec<Integer> percentileOption = parser.accepts("percentile", "HTML report percentile (1-99)")
+            .withRequiredArg().ofType(Integer.class);
         OptionSpecBuilder benchmarkOption = parser.accepts("benchmark", "Collect benchmark metrics");
         OptionSpecBuilder singleShotOption = parser.accepts("single-shot", "Run a single measured build with zero warm-ups (implies --cold-daemon, can be combined with --no-daemon)");
         ArgumentAcceptingOptionSpec<BuildOperationMeasurement> measuredBuildOps = parser.accepts(
@@ -227,6 +229,17 @@ class CommandLineParser {
             }
         }
         Format csvFormat = Format.parse(parsedOptions.valueOf(csvFormatOption));
+        List<Integer> percentiles;
+        try {
+            percentiles = parsedOptions.valuesOf(percentileOption);
+        } catch (OptionException e) {
+            return fail(parser, e.getMessage());
+        }
+        for (int percentile : percentiles) {
+            if (percentile < 1 || percentile > 99) {
+                return fail(parser, "--percentile must be between 1 and 99: " + percentile);
+            }
+        }
         String benchmarkTitle = parsedOptions.valueOf(benchmarkTitleOption);
         String scenarioGroup = parsedOptions.valueOf(groupOption);
 
@@ -255,6 +268,7 @@ class CommandLineParser {
             .setBuildOperationMeasurements(buildOperationMeasurements)
             .setBuildOperationsTrace(buildOperationsTrace)
             .setCsvFormat(csvFormat)
+            .setPercentiles(percentiles)
             .setBenchmarkTitle(benchmarkTitle)
             .setScenarioGroup(scenarioGroup)
             .build();

@@ -237,7 +237,7 @@ div.controls .btn {
                                 </tr>
                             </template>
                             <tr class="details" v-show="scenario.showDetails">
-                                <td :colspan="scenario.iterations.length + 10">
+                                <td :colspan="scenario.iterations.length + operations.length + (benchmarkResult.scenarios.length > 1 ? 4 : 3)">
                                     <ul>
                                         <li>
                                             <span class="description">Scenario name:</span>

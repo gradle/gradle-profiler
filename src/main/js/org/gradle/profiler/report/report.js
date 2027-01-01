@@ -60,12 +60,11 @@ class Operation {
     }
 }
 
+const percentiles = [25, 50, 75, ...(window.percentiles || [])].unique().numericSort();
 const OPERATIONS = module.exports.OPERATIONS = window.OPERATIONS = [
     new Operation("mean", "Mean", (data) => data.mean()),
     new Operation("min", "Min", (data) => data.min()),
-    new Operation("p25", "P25", (data) => data.quantile(.25)),
-    new Operation("median", "Median", (data) => data.quantile(.50)),
-    new Operation("p75", "P75", (data) => data.quantile(.75)),
+    ...percentiles.map(p => new Operation(p === 50 ? "median" : `p${p}`, p === 50 ? "Median" : `P${p}`, data => data.quantile(p / 100))),
     new Operation("max", "Max", (data) => data.max()),
     new Operation("stddev", "Std.dev", (data) => data.stddev())
 ];
