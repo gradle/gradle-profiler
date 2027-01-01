@@ -4,9 +4,11 @@ import org.gradle.profiler.*;
 import org.gradle.tooling.BuildAction;
 import org.gradle.tooling.BuildActionExecuter;
 
+import javax.annotation.Nullable;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.function.Consumer;
@@ -55,13 +57,11 @@ public class CliGradleClient implements GradleInvoker, GradleClient {
 
         ProcessBuilder builder = new ProcessBuilder(commandLine);
         builder.directory(projectDir);
-        String orgGradleJvmArgs = jvmArgs.isEmpty()
-            ? ""
-            : " \"-Dorg.gradle.jvmargs=" + quoteJvmArguments(true, jvmArgs) + "\"";
-        LinkedHashSet<String> gradleOptsSet = new LinkedHashSet<>();
-        gradleOptsSet.add("-XX:+HeapDumpOnOutOfMemoryError");
-        gradleOptsSet.addAll(gradleBuildConfiguration.getClientJvmArguments());
-        String gradleOpts = quoteJvmArguments(false, gradleOptsSet) + orgGradleJvmArgs;
+        String gradleOpts = buildGradleOpts(
+            builder.environment().get("GRADLE_OPTS"),
+            gradleBuildConfiguration.getClientJvmArguments(),
+            jvmArgs
+        );
         Logging.detailed().println("GRADLE_OPTS: " + gradleOpts);
         builder.environment().put("GRADLE_OPTS", gradleOpts);
         Logging.detailed().println("JAVA_HOME: " + javaHome.getAbsolutePath());
@@ -79,6 +79,23 @@ public class CliGradleClient implements GradleInvoker, GradleClient {
             System.out.println();
             throw new RuntimeException("Build failed.", e);
         }
+    }
+
+    static String buildGradleOpts(@Nullable String inheritedGradleOpts, Collection<String> clientJvmArguments, List<String> jvmArgs) {
+        StringBuilder gradleOpts = new StringBuilder();
+        gradleOpts.append(quoteJvmArguments(false, Collections.singletonList("-XX:+HeapDumpOnOutOfMemoryError")));
+        if (inheritedGradleOpts != null && !inheritedGradleOpts.trim().isEmpty()) {
+            gradleOpts.append(" ").append(inheritedGradleOpts.trim());
+        }
+        LinkedHashSet<String> extraClientJvmArgs = new LinkedHashSet<>(clientJvmArguments);
+        extraClientJvmArgs.remove("-XX:+HeapDumpOnOutOfMemoryError");
+        if (!extraClientJvmArgs.isEmpty()) {
+            gradleOpts.append(" ").append(quoteJvmArguments(false, extraClientJvmArgs));
+        }
+        if (!jvmArgs.isEmpty()) {
+            gradleOpts.append(" \"-Dorg.gradle.jvmargs=").append(quoteJvmArguments(true, jvmArgs)).append("\"");
+        }
+        return gradleOpts.toString();
     }
 
     private static String quoteJvmArguments(boolean forSystemProperty, Collection<String> jvmArgs) {
