@@ -1,5 +1,6 @@
 package org.gradle.profiler;
 
+import com.google.common.collect.ImmutableList;
 import org.gradle.profiler.buildops.BuildOperationMeasurement;
 import org.gradle.profiler.report.Format;
 import org.gradle.profiler.ide.IdeConfiguration;
@@ -37,6 +38,7 @@ public class InvocationSettings {
     private final List<BuildOperationMeasurement> buildOperationMeasurements;
     private final boolean buildOperationsTrace;
     private final Format csvFormat;
+    private final List<Integer> percentiles;
     private final String benchmarkTitle;
     private final String scenarioGroup;
     /**
@@ -72,6 +74,7 @@ public class InvocationSettings {
         List<BuildOperationMeasurement> buildOperationMeasurements,
         boolean buildOperationsTrace,
         Format csvFormat,
+        List<Integer> percentiles,
         String benchmarkTitle,
         String scenarioGroup,
         File buildLog
@@ -100,6 +103,7 @@ public class InvocationSettings {
         this.buildOperationMeasurements = buildOperationMeasurements;
         this.buildOperationsTrace = buildOperationsTrace;
         this.csvFormat = csvFormat;
+        this.percentiles = ImmutableList.copyOf(percentiles);
         this.benchmarkTitle = benchmarkTitle;
         this.scenarioGroup = scenarioGroup;
         this.buildLog = buildLog;
@@ -243,6 +247,10 @@ public class InvocationSettings {
         return invocationId;
     }
 
+    public List<Integer> getPercentiles() {
+        return percentiles;
+    }
+
     public InvocationSettingsBuilder newBuilder() {
         return new InvocationSettings.InvocationSettingsBuilder()
             .setProjectDir(projectDir)
@@ -268,6 +276,7 @@ public class InvocationSettings {
             .setBuildOperationMeasurements(buildOperationMeasurements)
             .setBuildOperationsTrace(buildOperationsTrace)
             .setCsvFormat(csvFormat)
+            .setPercentiles(percentiles)
             .setBenchmarkTitle(benchmarkTitle)
             .setScenarioGroup(scenarioGroup)
             .setBuildLog(buildLog);
@@ -329,6 +338,7 @@ public class InvocationSettings {
         private List<BuildOperationMeasurement> buildOperationMeasurements;
         private boolean buildOperationsTrace;
         private Format csvFormat;
+        private List<Integer> percentiles = ImmutableList.of();
         private String benchmarkTitle;
         private String scenarioGroup;
         private File buildLog;
@@ -345,6 +355,11 @@ public class InvocationSettings {
 
         public InvocationSettingsBuilder setGenerateDiffs(boolean generateDiffs) {
             this.generateDiffs = generateDiffs;
+            return this;
+        }
+
+        public InvocationSettingsBuilder setPercentiles(List<Integer> percentiles) {
+            this.percentiles = percentiles;
             return this;
         }
 
@@ -504,6 +519,7 @@ public class InvocationSettings {
                 buildOperationMeasurements,
                 buildOperationsTrace,
                 csvFormat,
+                percentiles,
                 benchmarkTitle,
                 scenarioGroup,
                 buildLog

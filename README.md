@@ -91,6 +91,8 @@ Note that the formats and contents are not stable and may change in the future w
 
 ### Regression detection
 
+Use `--percentile 90 --percentile 99` to include P90 and P99 in the HTML benchmark report. Repeat the option for any integer percentile from 1 through 99.
+
 If multiple scenarios or versions are tested, the HTML report can show the confidence that a scenario has a different performance behavior — i.e. it is faster or slower — than a baseline scenario selected in the report, using a [Mann-Whitney U-Test](https://en.wikipedia.org/wiki/Mann%E2%80%93Whitney_U_test).
 The CSV and JSON files contain the raw iteration values, from which such comparisons can be computed.
 

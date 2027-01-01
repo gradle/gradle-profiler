@@ -1,6 +1,8 @@
 package org.gradle.profiler
 
 import org.gradle.profiler.fixtures.AbstractIntegrationTest
+import org.gradle.profiler.report.BenchmarkResult
+import org.gradle.profiler.report.HtmlGenerator
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 
@@ -112,6 +114,7 @@ Option                                   Description
 --output-dir <File>                      Directory to write results to
                                            (default: new directory with
                                            'profile-out' prefix)
+--percentile <Integer>                   HTML report percentile (1-99)
 --profile <String>                       Collect profiling information using
                                            profiler (heap-dump, async-profiler-
                                            wall, async-profiler-heap, async-
@@ -132,6 +135,31 @@ Option                                   Description
 --warmups <Integer>                      Number of warm-up build to run for
                                            each scenario
 """
+    }
+
+    def "HTML report includes selected percentiles"() {
+        given:
+        def args = ["--benchmark"] + selections.collectMany { ["--percentile", it.toString()] }
+        def settings = new CommandLineParser().parseSettings(args as String[])
+        def report = tmpDir.newFile("benchmark.html")
+
+        when:
+        new HtmlGenerator(report).write(settings.newBuilder().build(), { [] } as BenchmarkResult)
+
+        then:
+        report.text.contains("window.percentiles = ${selections};")
+
+        where:
+        selections << [[], [99, 90, 50, 90]]
+    }
+
+    def "rejects out-of-range percentile"() {
+        when:
+        new CommandLineParser().parseSettings(["--benchmark", "--percentile", "100"] as String[])
+
+        then:
+        thrown(CommandLineParser.SettingsNotAvailableException)
+        output.contains("--percentile must be between 1 and 99: 100")
     }
 
     def "can show help with #option"() {
